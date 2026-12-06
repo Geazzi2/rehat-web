@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+
+# Local environment & logs
+.env
+.env.local
+.env.*.local
+*.log
+npm-debug.log*
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+
+# Impeccable local/runtime files (keep PRODUCT.md, DESIGN.md, .impeccable/design.json tracked)
+.impeccable/config.local.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/

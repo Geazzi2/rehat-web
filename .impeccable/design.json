@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T03:07:00.000Z",
+  "title": "Design System: REHAT — Warm Tactile Studio",
+  "extensions": {
+    "colorMeta": {
+      "brand-pine": {
+        "role": "primary",
+        "displayName": "Brand Pine",
+        "canonical": "#1B5E4A",
+        "tonalRamp": ["#0B2920", "#113A2E", "#154B3B", "#1B5E4A", "#2C7B63", "#56A089", "#9BCBB9", "#E4F2EC"]
+      },
+      "brand-pine-hover": {
+        "role": "primary",
+        "displayName": "Brand Pine Hover",
+        "canonical": "#154B3B",
+        "tonalRamp": ["#081F18", "#0E2F25", "#154B3B", "#1B5E4A", "#2C7B63", "#56A089", "#9BCBB9", "#E4F2EC"]
+      },
+      "accent-terracotta": {
+        "role": "secondary",
+        "displayName": "Accent Terracotta",
+        "canonical": "#C85A32",
+        "tonalRamp": ["#4A1D0E", "#6F2D17", "#9B4323", "#C85A32", "#DA7B56", "#E7A184", "#F2C8B6", "#F7EAE4"]
+      },
+      "accent-terracotta-soft": {
+        "role": "secondary",
+        "displayName": "Terracotta Soft Tint",
+        "canonical": "#F7EAE4",
+        "tonalRamp": ["#4A1D0E", "#6F2D17", "#9B4323", "#C85A32", "#DA7B56", "#E7A184", "#F2C8B6", "#F7EAE4"]
+      },
+      "bg-paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#F6F4EE",
+        "tonalRamp": ["#1C1B18", "#3B3832", "#5C5850", "#868075", "#B3ACA0", "#D7D1C5", "#E2DDD2", "#F6F4EE"]
+      },
+      "surface-card": {
+        "role": "neutral",
+        "displayName": "Studio Card",
+        "canonical": "#FCFBF7",
+        "tonalRamp": ["#1C1B18", "#3B3832", "#5C5850", "#868075", "#B3ACA0", "#D7D1C5", "#ECE8DF", "#FCFBF7"]
+      },
+      "border-hairline": {
+        "role": "neutral",
+        "displayName": "Hairline Stone",
+        "canonical": "#E2DDD2",
+        "tonalRamp": ["#1C1B18", "#3B3832", "#5C5850", "#868075", "#B3ACA0", "#CEC8BC", "#E2DDD2", "#F6F4EE"]
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "Charcoal Ink",
+        "canonical": "#1C1B18",
+        "tonalRamp": ["#11100E", "#1C1B18", "#35332E", "#5C5850", "#868075", "#B3ACA0", "#E2DDD2", "#F6F4EE"]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Umber",
+        "canonical": "#5C5850",
+        "tonalRamp": ["#1C1B18", "#3B3832", "#5C5850", "#767167", "#989286", "#C2BCB0", "#E2DDD2", "#F6F4EE"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Judul utama halaman dan pernyataan posisi REHAT (Bricolage Grotesque)." },
+      "headline": { "displayName": "Headline", "purpose": "Judul kategori layanan dan kepala modul aplikasi." },
+      "title": { "displayName": "Title", "purpose": "Nama layanan/bundling pada kartu katalog dan sub-bagian nota." },
+      "body": { "displayName": "Body", "purpose": "Teks antarmuka, rincian ruang lingkup, dan formulir (Plus Jakarta Sans)." },
+      "label": { "displayName": "Label / Data Mono", "purpose": "Kode SKU, Kode Order, estimasi SLA, dan nominal Rupiah dengan tabular-nums (JetBrains Mono)." }
+    },
+    "shadows": [
+      { "name": "none", "value": "none", "purpose": "Warm Tactile Studio datar tanpa drop-shadow tebal; pemisahan permukaan memakai border 1px solid #E2DDD2." }
+    ],
+    "motion": [
+      { "name": "ease-tactile", "value": "cubic-bezier(0.2, 0.8, 0.2, 1)", "purpose": "Transisi warna border, latar, dan tombol yang responsif namun tenang." },
+      { "name": "duration-fast", "value": "150ms", "purpose": "Interaksi hover, toggle add-on, dan fokus input." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1200px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Tombol aksi utama berwarna hijau pinus tanpa bayangan.",
+      "html": "<button class=\"ds-btn-primary\">Pilih Layanan</button>",
+      "css": ".ds-btn-primary { background: var(--brand-pine, #1B5E4A); color: var(--surface-card, #FCFBF7); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; padding: 12px 20px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1); } .ds-btn-primary:hover { background: #154B3B; } .ds-btn-primary:focus-visible { outline: 2px solid var(--brand-pine, #1B5E4A); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Tombol aksi sekunder berpermukaan kartu dengan border presisi 1px.",
+      "html": "<button class=\"ds-btn-secondary\">Lihat Pratinjau</button>",
+      "css": ".ds-btn-secondary { background: var(--surface-card, #FCFBF7); color: var(--ink-primary, #1C1B18); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; padding: 12px 20px; border: 1px solid var(--border-hairline, #E2DDD2); border-radius: 8px; cursor: pointer; transition: border-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1); } .ds-btn-secondary:hover { border-color: var(--ink-primary, #1C1B18); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--brand-pine, #1B5E4A); outline-offset: 2px; }"
+    },
+    {
+      "name": "SKU & SLA Card",
+      "kind": "card",
+      "refersTo": "card-sku",
+      "description": "Kartu layanan datar dengan header Kode SKU monospaced dan label SLA (tanpa kotak ikon persegi, tanpa kartu bersarang).",
+      "html": "<article class=\"ds-card-sku\"><div class=\"ds-card-meta\"><span class=\"ds-sku\">AKD-PPT-02</span><span class=\"ds-sla\">24 JAM · BEST SELLER</span></div><h3 class=\"ds-card-title\">PPT Pro Pitch</h3><p class=\"ds-card-desc\">Maks 15 slide, PDF &amp; PPTX, 2x revisi.</p><div class=\"ds-card-footer\"><span class=\"ds-price\">Rp18.000</span></div></article>",
+      "css": ".ds-card-sku { background: var(--surface-card, #FCFBF7); color: var(--ink-primary, #1C1B18); border: 1px solid var(--border-hairline, #E2DDD2); border-radius: 12px; padding: 20px; transition: border-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1); } .ds-card-sku:hover { border-color: var(--brand-pine, #1B5E4A); } .ds-card-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; } .ds-sku { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 500; color: var(--ink-muted, #5C5850); background: var(--bg-paper, #F6F4EE); border: 1px solid var(--border-hairline, #E2DDD2); border-radius: 4px; padding: 3px 8px; } .ds-sla { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 600; color: var(--accent-terracotta, #C85A32); background: #F7EAE4; border-radius: 4px; padding: 3px 8px; } .ds-card-title { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 19px; font-weight: 600; margin: 0 0 6px 0; } .ds-card-desc { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 14px; color: var(--ink-muted, #5C5850); margin: 0 0 16px 0; } .ds-card-footer { border-top: 1px solid var(--border-hairline, #E2DDD2); padding-top: 12px; } .ds-price { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 600; color: var(--ink-primary, #1C1B18); }"
+    },
+    {
+      "name": "Urgency / Best Seller Chip",
+      "kind": "chip",
+      "refersTo": "badge-urgency",
+      "description": "Penanda terakota untuk opsi Express, Super Kilat, atau Best Seller.",
+      "html": "<span class=\"ds-chip-urgency\">EXPRESS 6 JAM · +Rp7.000</span>",
+      "css": ".ds-chip-urgency { display: inline-block; background: #F7EAE4; color: var(--accent-terracotta, #C85A32); font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; padding: 4px 8px; border-radius: 4px; }"
+    },
+    {
+      "name": "Text Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Kolom isian untuk Kode Order atau data checkout.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Masukkan Kode Order (mis. RHT-2026-001)\" />",
+      "css": ".ds-input { width: 100%; background: var(--surface-card, #FCFBF7); color: var(--ink-primary, #1C1B18); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 14px; padding: 10px 14px; border: 1px solid var(--border-hairline, #E2DDD2); border-radius: 8px; transition: border-color 150ms ease, box-shadow 150ms ease; } .ds-input::placeholder { color: var(--ink-muted, #5C5850); } .ds-input:focus { outline: none; border-color: var(--brand-pine, #1B5E4A); box-shadow: 0 0 0 3px rgba(27, 94, 74, 0.14); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Warm Tactile Studio",
+    "overview": "REHAT membangun antarmuka seperti meja kerja studio cetak yang hangat, tertata, dan jujur. Setiap halaman menggunakan kanvas kertas hangat yang menenangkan mata, permukaan kartu tipis dengan garis tepi presisi, serta tipografi berkarakter editorial yang memisahkan judul dari data harga maupun kode SKU secara tegas.\n\nKepercayaan pelanggan lahir dari keterbacaan informasi ruang lingkup, kode SKU, estimasi jam (SLA), dan nominal Rupiah tanpa hiasan artifisial. Oleh karena itu sistem ini menolak tampilan generik bergaya template AI—tidak ada font Inter, tidak ada gradasi ungu atau biru, tidak ada bayangan mengambang tebal, tidak ada kotak ikon persegi di atas judul kartu, dan tidak ada kartu bersarang di dalam kartu.",
+    "keyCharacteristics": [
+      "Permukaan kertas hangat dan kartu tipis yang dipisahkan garis presisi 1px solid, bukan bayangan tebal.",
+      "Identifikasi setiap layanan melalui baris metadata monospaced berisi Kode SKU dan label SLA alih-alih kotak ikon dekoratif.",
+      "Pemakaian warna aksen yang disiplin: hijau pinus untuk tindakan utama dan terakota khusus untuk urgensi, Express, atau Best Seller.",
+      "Seluruh angka harga, Kode SKU, Kode Order, dan estimasi SLA dirender dengan JetBrains Mono serta tabular-nums agar sejajar saat dibandingkan."
+    ],
+    "rules": [
+      { "name": "The No-AI-Gradient Rule", "body": "Dilarang memakai gradasi ungu, biru, atau mesh neon di bagian mana pun dari antarmuka REHAT; gunakan bidang warna solid yang jujur dari palet Warm Tactile Studio.", "section": "colors" },
+      { "name": "The Terracotta Signal Rule", "body": "Warna terakota hanya boleh dipakai untuk sinyal urgensi (Express/Super Kilat), label Best Seller, dan peringatan SLA—tidak boleh dipakai sebagai warna dekoratif acak.", "section": "colors" },
+      { "name": "The Tabular Figures Rule", "body": "Setiap Kode SKU, Kode Order, estimasi jam, persentase analitik, dan nominal Rupiah wajib menggunakan JetBrains Mono dengan font-variant-numeric: tabular-nums agar kolom harga dan SLA selalu lurus secara vertikal.", "section": "typography" },
+      { "name": "The No-Inter Rule", "body": "Dilarang keras memuat atau memakai font Inter di seluruh aplikasi REHAT.", "section": "typography" },
+      { "name": "The Paper-Over-Paper Rule", "body": "Tidak ada drop-shadow tebal pada kartu, panel, atau tombol. Status interaksi (hover/aktif) ditandai oleh perubahan warna garis batas (dari #E2DDD2 menuju #1B5E4A atau #C85A32) dan pergeseran nada latar halus.", "section": "elevation" },
+      { "name": "The No Nested Cards Rule", "body": "Dilarang menaruh kartu berbingkai di dalam kartu berbingkai lain. Jika sebuah kartu memiliki rincian internal (seperti daftar spesifikasi layanan atau komponen bundling), pisahkan dengan garis tipis horizontal 1px solid #E2DDD2 atau spasi tipografi saja.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do gunakan latar #F6F4EE dan kartu #FCFBF7 dengan border 1px solid #E2DDD2 sebagai fondasi seluruh modul.",
+      "Do awali setiap kartu layanan/bundling dengan baris Kode SKU monospaced (JetBrains Mono) dan label SLA (12 JAM / 24 JAM).",
+      "Do terapkan JetBrains Mono + tabular-nums pada seluruh Kode SKU, Kode Order, estimasi jam, dan nominal Rupiah (Rp8.000).",
+      "Do cadangkan warna terakota (#C85A32) khusus untuk sinyal urgensi, percepatan Express/Super Kilat, dan label Best Seller.",
+      "Do pisahkan seksi internal di dalam sebuah kartu menggunakan garis tipis 1px solid #E2DDD2 atau spasi vertikal."
+    ],
+    "donts": [
+      "Don't gunakan font Inter di file CSS, HTML, maupun konfigurasi Tailwind.",
+      "Don't gunakan gradasi ungu, gradasi biru, atau efek neon/glassmorphism di bagian mana pun.",
+      "Don't buat kotak ikon persegi dekoratif di atas judul kartu layanan atau fitur.",
+      "Don't pakai drop-shadow tebal atau menumpuk kartu berbingkai di dalam kartu lain (no nested cards).",
+      "Don't tampilkan testimoni fiktif, angka statistik buatan, atau copywriting promosi klise AI."
+    ]
+  }
+}
