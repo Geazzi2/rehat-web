@@ -1,8 +1,10 @@
 /**
- * Abstraksi penyimpanan pesanan asinkron (localStorage untuk tahap frontend).
- * Seluruh kontrak fungsi berbentuk Promise/async dengan struktur field datar
- * agar siap dihubungkan ke Supabase tanpa mengubah komponen UI.
+ * Abstraksi penyimpanan pesanan asinkron dual-mode:
+ * - Memakai PostgreSQL Supabase (tabel `orders`) saat env Supabase terkonfigurasi.
+ * - Otomatis fallback ke localStorage saat env belum diisi.
  */
+
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient.js';
 
 const STORAGE_KEY = 'rehat_orders_v1';
 
@@ -45,17 +47,108 @@ export const ORDER_STATUS_STEPS = [
 function normalizeOrder(order) {
   if (!order || typeof order !== 'object') return null;
   return {
-    ...order,
+    orderCode: String(order.orderCode || '').trim().toUpperCase(),
+    sku: String(order.sku || '').trim(),
+    itemName: String(order.itemName || '').trim(),
+    category: String(order.category || '').trim(),
+    basePrice: Number(order.basePrice) || 0,
     selectedAddOns: Array.isArray(order.selectedAddOns)
       ? order.selectedAddOns
       : [],
+    totalPrice: Number(order.totalPrice) || 0,
+    finalSlaHours: Number(order.finalSlaHours) || 24,
+    isExpress: Boolean(order.isExpress),
+    totalRevisions: Number(order.totalRevisions) || 1,
+    activeMonths:
+      order.activeMonths === null || order.activeMonths === undefined
+        ? null
+        : Number(order.activeMonths),
+    hasWatermark: Boolean(order.hasWatermark),
+    customerName: String(order.customerName || '').trim(),
+    customerWa: String(order.customerWa || '').trim(),
+    briefText: String(order.briefText || '').trim(),
+    assetLink: String(order.assetLink || '').trim(),
+    webRecipientName: String(order.webRecipientName || '').trim(),
+    webEventTitle: String(order.webEventTitle || '').trim(),
     attachmentName: String(order.attachmentName || ''),
     paymentProofDataUrl: String(order.paymentProofDataUrl || ''),
+    status: ORDER_STATUSES[order.status]
+      ? order.status
+      : 'menunggu_pembayaran',
     deliverableUrl: String(order.deliverableUrl || ''),
     webSlug: String(order.webSlug || ''),
     adminNotes: String(order.adminNotes || ''),
+    createdAt: order.createdAt || new Date().toISOString(),
+    updatedAt: order.updatedAt || new Date().toISOString(),
     completedAt: order.completedAt || null,
   };
+}
+
+export function orderToDbRow(order) {
+  const normalized = normalizeOrder(order);
+  if (!normalized) return null;
+  return {
+    order_code: normalized.orderCode,
+    sku: normalized.sku,
+    item_name: normalized.itemName,
+    category: normalized.category,
+    base_price: normalized.basePrice,
+    selected_addons: normalized.selectedAddOns,
+    total_price: normalized.totalPrice,
+    final_sla_hours: normalized.finalSlaHours,
+    is_express: normalized.isExpress,
+    total_revisions: normalized.totalRevisions,
+    active_months: normalized.activeMonths,
+    has_watermark: normalized.hasWatermark,
+    customer_name: normalized.customerName,
+    customer_wa: normalized.customerWa,
+    brief_text: normalized.briefText,
+    asset_link: normalized.assetLink,
+    web_recipient_name: normalized.webRecipientName,
+    web_event_title: normalized.webEventTitle,
+    attachment_name: normalized.attachmentName,
+    payment_proof_data_url: normalized.paymentProofDataUrl,
+    status: normalized.status,
+    deliverable_url: normalized.deliverableUrl,
+    web_slug: normalized.webSlug,
+    admin_notes: normalized.adminNotes,
+    created_at: normalized.createdAt,
+    updated_at: normalized.updatedAt,
+    completed_at: normalized.completedAt,
+  };
+}
+
+export function dbRowToOrder(row) {
+  if (!row || typeof row !== 'object') return null;
+  return normalizeOrder({
+    orderCode: row.order_code,
+    sku: row.sku,
+    itemName: row.item_name,
+    category: row.category,
+    basePrice: row.base_price,
+    selectedAddOns: row.selected_addons,
+    totalPrice: row.total_price,
+    finalSlaHours: row.final_sla_hours,
+    isExpress: row.is_express,
+    totalRevisions: row.total_revisions,
+    activeMonths: row.active_months,
+    hasWatermark: row.has_watermark,
+    customerName: row.customer_name,
+    customerWa: row.customer_wa,
+    briefText: row.brief_text,
+    assetLink: row.asset_link,
+    webRecipientName: row.web_recipient_name,
+    webEventTitle: row.web_event_title,
+    attachmentName: row.attachment_name,
+    paymentProofDataUrl: row.payment_proof_data_url,
+    status: row.status,
+    deliverableUrl: row.deliverable_url,
+    webSlug: row.web_slug,
+    adminNotes: row.admin_notes,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    completedAt: row.completed_at,
+  });
 }
 
 function readRawOrders() {
@@ -91,10 +184,14 @@ function formatDateSegment(date = new Date()) {
 export function generateOrderCode(existingOrders = [], now = new Date()) {
   const datePart = formatDateSegment(now);
   const prefix = `RHT-${datePart}-`;
-  const usedCodes = new Set(existingOrders.map((order) => order.orderCode));
+  const usedCodes = new Set(
+    existingOrders.map((order) =>
+      typeof order === 'string' ? order : order?.orderCode,
+    ),
+  );
 
-  const todayCount = existingOrders.filter((order) =>
-    String(order.orderCode || '').startsWith(prefix),
+  const todayCount = [...usedCodes].filter((code) =>
+    String(code || '').startsWith(prefix),
   ).length;
 
   for (let seq = todayCount + 1; seq <= 999; seq += 1) {
@@ -109,6 +206,17 @@ export function generateOrderCode(existingOrders = [], now = new Date()) {
 }
 
 export async function listOrders() {
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) {
+      throw new Error(`Gagal memuat daftar pesanan: ${error.message}`);
+    }
+    return (data || []).map(dbRowToOrder).filter(Boolean);
+  }
+
   const orders = readRawOrders();
   return [...orders].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -118,6 +226,19 @@ export async function listOrders() {
 export async function getOrderByCode(orderCode) {
   if (!orderCode) return null;
   const normalized = String(orderCode).trim().toUpperCase();
+
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('order_code', normalized)
+      .maybeSingle();
+    if (error) {
+      throw new Error(`Gagal mencari pesanan ${normalized}: ${error.message}`);
+    }
+    return data ? dbRowToOrder(data) : null;
+  }
+
   const orders = readRawOrders();
   return (
     orders.find((order) => String(order.orderCode).toUpperCase() === normalized) ??
@@ -144,12 +265,8 @@ export async function createOrder({
   webRecipientName = '',
   webEventTitle = '',
 }) {
-  const orders = readRawOrders();
   const nowIso = new Date().toISOString();
-  const orderCode = generateOrderCode(orders);
-
-  const newOrder = normalizeOrder({
-    orderCode,
+  const basePayload = {
     sku,
     itemName,
     category,
@@ -180,6 +297,58 @@ export async function createOrder({
     status: 'menunggu_pembayaran',
     createdAt: nowIso,
     updatedAt: nowIso,
+  };
+
+  if (isSupabaseConfigured()) {
+    const todayPrefix = `RHT-${formatDateSegment()}-`;
+    const { data: todayRows, error: queryError } = await supabase
+      .from('orders')
+      .select('order_code')
+      .like('order_code', `${todayPrefix}%`);
+
+    if (queryError) {
+      throw new Error(`Gagal menyiapkan Kode Order: ${queryError.message}`);
+    }
+
+    const existingCodes = (todayRows || []).map((row) => row.order_code);
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const candidateCode =
+        attempt === 0
+          ? generateOrderCode(existingCodes)
+          : `${todayPrefix}${String(Math.floor(100 + Math.random() * 900))}`;
+
+      const row = orderToDbRow({
+        ...basePayload,
+        orderCode: candidateCode,
+      });
+
+      const { data, error } = await supabase
+        .from('orders')
+        .insert(row)
+        .select('*')
+        .single();
+
+      if (!error && data) {
+        return dbRowToOrder(data);
+      }
+
+      if (error?.code === '23505') {
+        existingCodes.push(candidateCode);
+        continue;
+      }
+
+      throw new Error(`Gagal menyimpan pesanan ke database: ${error?.message || 'Kesalahan tidak diketahui'}`);
+    }
+
+    throw new Error('Gagal membuat Kode Order unik setelah beberapa percobaan. Silakan coba lagi.');
+  }
+
+  const orders = readRawOrders();
+  const orderCode = generateOrderCode(orders);
+  const newOrder = normalizeOrder({
+    ...basePayload,
+    orderCode,
   });
 
   orders.unshift(newOrder);
@@ -192,6 +361,30 @@ export async function attachPaymentProof(
   { attachmentName, paymentProofDataUrl },
 ) {
   const normalized = String(orderCode || '').trim().toUpperCase();
+  const nowIso = new Date().toISOString();
+
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase
+      .from('orders')
+      .update({
+        attachment_name: String(attachmentName || ''),
+        payment_proof_data_url: String(paymentProofDataUrl || ''),
+        status: 'menunggu_verifikasi',
+        updated_at: nowIso,
+      })
+      .eq('order_code', normalized)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Gagal menyimpan bukti pembayaran: ${error.message}`);
+    }
+    if (!data) {
+      throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
+    }
+    return dbRowToOrder(data);
+  }
+
   const orders = readRawOrders();
   const index = orders.findIndex(
     (order) => String(order.orderCode).toUpperCase() === normalized,
@@ -206,7 +399,7 @@ export async function attachPaymentProof(
     attachmentName: String(attachmentName || ''),
     paymentProofDataUrl: String(paymentProofDataUrl || ''),
     status: 'menunggu_verifikasi',
-    updatedAt: new Date().toISOString(),
+    updatedAt: nowIso,
   });
 
   orders[index] = updated;
@@ -219,6 +412,34 @@ export async function updateOrderStatus(orderCode, nextStatus) {
     throw new Error(`Status pesanan tidak valid: ${nextStatus}`);
   }
   const normalized = String(orderCode || '').trim().toUpperCase();
+  const nowIso = new Date().toISOString();
+
+  if (isSupabaseConfigured()) {
+    const existing = await getOrderByCode(normalized);
+    if (!existing) {
+      throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
+    }
+
+    const { data, error } = await supabase
+      .from('orders')
+      .update({
+        status: nextStatus,
+        completed_at:
+          nextStatus === 'selesai'
+            ? existing.completedAt || nowIso
+            : existing.completedAt,
+        updated_at: nowIso,
+      })
+      .eq('order_code', normalized)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(`Gagal memperbarui status pesanan: ${error.message}`);
+    }
+    return dbRowToOrder(data);
+  }
+
   const orders = readRawOrders();
   const index = orders.findIndex(
     (order) => String(order.orderCode).toUpperCase() === normalized,
@@ -228,7 +449,6 @@ export async function updateOrderStatus(orderCode, nextStatus) {
     throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
   }
 
-  const nowIso = new Date().toISOString();
   const updated = normalizeOrder({
     ...orders[index],
     status: nextStatus,
@@ -249,6 +469,62 @@ export async function updateOrderHandover(
   { deliverableUrl, webSlug, adminNotes, status, completedAt } = {},
 ) {
   const normalized = String(orderCode || '').trim().toUpperCase();
+  if (status !== undefined && !ORDER_STATUSES[status]) {
+    throw new Error(`Status pesanan tidak valid: ${status}`);
+  }
+
+  const nowIso = new Date().toISOString();
+
+  function cleanSlugValue(rawSlug) {
+    return String(rawSlug)
+      .trim()
+      .toLowerCase()
+      .replace(/^\/?p\//, '')
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  if (isSupabaseConfigured()) {
+    const current = await getOrderByCode(normalized);
+    if (!current) {
+      throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
+    }
+
+    const nextStatus = status !== undefined ? status : current.status;
+    const nextCompletedAt =
+      completedAt !== undefined
+        ? completedAt
+        : nextStatus === 'selesai'
+          ? current.completedAt || nowIso
+          : current.completedAt;
+
+    const patch = {
+      deliverable_url:
+        deliverableUrl !== undefined
+          ? String(deliverableUrl).trim()
+          : current.deliverableUrl,
+      web_slug:
+        webSlug !== undefined ? cleanSlugValue(webSlug) : current.webSlug,
+      admin_notes:
+        adminNotes !== undefined ? String(adminNotes).trim() : current.adminNotes,
+      status: nextStatus,
+      completed_at: nextCompletedAt,
+      updated_at: nowIso,
+    };
+
+    const { data, error } = await supabase
+      .from('orders')
+      .update(patch)
+      .eq('order_code', normalized)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(`Gagal memperbarui serah terima pesanan: ${error.message}`);
+    }
+    return dbRowToOrder(data);
+  }
+
   const orders = readRawOrders();
   const index = orders.findIndex(
     (order) => String(order.orderCode).toUpperCase() === normalized,
@@ -258,22 +534,10 @@ export async function updateOrderHandover(
     throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
   }
 
-  if (status !== undefined && !ORDER_STATUSES[status]) {
-    throw new Error(`Status pesanan tidak valid: ${status}`);
-  }
-
   const current = orders[index];
-  const nowIso = new Date().toISOString();
   const nextStatus = status !== undefined ? status : current.status;
   const cleanedSlug =
-    webSlug !== undefined
-      ? String(webSlug)
-          .trim()
-          .toLowerCase()
-          .replace(/^\/?p\//, '')
-          .replace(/[^a-z0-9-]+/g, '-')
-          .replace(/^-+|-+$/g, '')
-      : current.webSlug;
+    webSlug !== undefined ? cleanSlugValue(webSlug) : current.webSlug;
 
   const updated = normalizeOrder({
     ...current,

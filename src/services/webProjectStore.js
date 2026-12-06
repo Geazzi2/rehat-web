@@ -1,10 +1,13 @@
 /**
- * Abstraksi penyimpanan proyek Web Interaktif & RSVP asinkron (localStorage).
- * Siap dimigrasikan ke tabel `web_projects` & `rsvp_entries` di Supabase.
+ * Abstraksi penyimpanan proyek Web Interaktif & RSVP asinkron dual-mode:
+ * - Memakai PostgreSQL Supabase (`web_projects` & `rsvp_entries`) saat env Supabase terkonfigurasi.
+ * - Otomatis fallback ke localStorage saat env belum diisi.
  *
  * 4 Preset "Contoh Pratinjau Produk Resmi" disimpan sebagai konstanta read-only
  * terpisah dan TIDAK dimasukkan ke orderStore atau analitik penjualan.
  */
+
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient.js';
 
 const PROJECTS_STORAGE_KEY = 'rehat_web_projects_v1';
 const RSVP_STORAGE_KEY = 'rehat_rsvp_entries_v1';
@@ -235,6 +238,89 @@ function normalizeProject(raw) {
   };
 }
 
+export function webProjectToDbRow(project) {
+  const normalized = normalizeProject(project);
+  if (!normalized) return null;
+  return {
+    slug: normalized.slug,
+    order_code: normalized.orderCode,
+    template_type: normalized.templateType,
+    title: normalized.title,
+    subtitle: normalized.subtitle,
+    sender_name: normalized.senderName,
+    message_body: normalized.messageBody,
+    event_date_iso: normalized.eventDateIso,
+    event_location: normalized.eventLocation,
+    maps_url: normalized.mapsUrl,
+    photo_urls: normalized.photoUrls,
+    timeline_items: normalized.timelineItems,
+    links: normalized.links,
+    whatsapp_number: normalized.whatsappNumber,
+    music_label: normalized.musicLabel,
+    music_url: normalized.musicUrl,
+    remove_watermark: normalized.removeWatermark,
+    enable_rsvp: normalized.enableRsvp,
+    expires_at: normalized.expiresAt,
+    created_at: normalized.createdAt,
+    updated_at: normalized.updatedAt,
+  };
+}
+
+export function dbRowToWebProject(row) {
+  if (!row || typeof row !== 'object') return null;
+  return normalizeProject({
+    slug: row.slug,
+    orderCode: row.order_code,
+    templateType: row.template_type,
+    title: row.title,
+    subtitle: row.subtitle,
+    senderName: row.sender_name,
+    messageBody: row.message_body,
+    eventDateIso: row.event_date_iso,
+    eventLocation: row.event_location,
+    mapsUrl: row.maps_url,
+    photoUrls: row.photo_urls,
+    timelineItems: row.timeline_items,
+    links: row.links,
+    whatsappNumber: row.whatsapp_number,
+    musicLabel: row.music_label,
+    musicUrl: row.music_url,
+    removeWatermark: row.remove_watermark,
+    enableRsvp: row.enable_rsvp,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    isOfficialPreview: false,
+  });
+}
+
+export function rsvpToDbRow(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const row = {
+    slug: normalizeSlug(entry.slug),
+    guest_name: String(entry.guestName || '').trim(),
+    attendance: entry.attendance === 'berhalangan' ? 'berhalangan' : 'hadir',
+    message: String(entry.message || '').trim(),
+    created_at: entry.createdAt || new Date().toISOString(),
+  };
+  if (entry.id && /^[0-9a-f-]{36}$/i.test(String(entry.id))) {
+    row.id = entry.id;
+  }
+  return row;
+}
+
+export function dbRowToRsvp(row) {
+  if (!row || typeof row !== 'object') return null;
+  return {
+    id: String(row.id || ''),
+    slug: normalizeSlug(row.slug),
+    guestName: String(row.guest_name || '').trim(),
+    attendance: row.attendance === 'berhalangan' ? 'berhalangan' : 'hadir',
+    message: String(row.message || '').trim(),
+    createdAt: row.created_at || new Date().toISOString(),
+  };
+}
+
 function readStoredProjects() {
   if (typeof window === 'undefined' || !window.localStorage) return [];
   try {
@@ -272,6 +358,17 @@ function writeStoredRsvps(entries) {
 }
 
 export async function listWebProjects() {
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase
+      .from('web_projects')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (error) {
+      throw new Error(`Gagal memuat daftar proyek web: ${error.message}`);
+    }
+    return (data || []).map(dbRowToWebProject).filter(Boolean);
+  }
+
   const projects = readStoredProjects();
   return [...projects].sort(
     (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
@@ -282,10 +379,24 @@ export async function getWebProjectBySlug(rawSlug) {
   const slug = normalizeSlug(rawSlug);
   if (!slug) return null;
 
-  const stored = readStoredProjects();
-  const matchedStored = stored.find((project) => project.slug === slug);
-  if (matchedStored) {
-    return matchedStored;
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase
+      .from('web_projects')
+      .select('*')
+      .eq('slug', slug)
+      .maybeSingle();
+    if (error) {
+      throw new Error(`Gagal memuat halaman /p/${slug}: ${error.message}`);
+    }
+    if (data) {
+      return dbRowToWebProject(data);
+    }
+  } else {
+    const stored = readStoredProjects();
+    const matchedStored = stored.find((project) => project.slug === slug);
+    if (matchedStored) {
+      return matchedStored;
+    }
   }
 
   const officialPreviews = createOfficialPreviewProjects();
@@ -298,8 +409,38 @@ export async function saveWebProject(payload) {
     throw new Error('Slug halaman web wajib diisi (huruf kecil, angka, dan tanda hubung).');
   }
 
-  const projects = readStoredProjects();
   const nowIso = new Date().toISOString();
+
+  if (isSupabaseConfigured()) {
+    const { data: existingRow } = await supabase
+      .from('web_projects')
+      .select('*')
+      .eq('slug', slug)
+      .maybeSingle();
+
+    const existing = existingRow ? dbRowToWebProject(existingRow) : null;
+    const row = webProjectToDbRow({
+      ...existing,
+      ...payload,
+      slug,
+      isOfficialPreview: false,
+      createdAt: existing?.createdAt || payload?.createdAt || nowIso,
+      updatedAt: nowIso,
+    });
+
+    const { data, error } = await supabase
+      .from('web_projects')
+      .upsert(row, { onConflict: 'slug' })
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(`Gagal menyimpan proyek web: ${error.message}`);
+    }
+    return dbRowToWebProject(data);
+  }
+
+  const projects = readStoredProjects();
   const existingIndex = projects.findIndex((project) => project.slug === slug);
   const existing = existingIndex >= 0 ? projects[existingIndex] : null;
 
@@ -325,6 +466,19 @@ export async function saveWebProject(payload) {
 export async function listRsvpBySlug(rawSlug) {
   const slug = normalizeSlug(rawSlug);
   if (!slug) return [];
+
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase
+      .from('rsvp_entries')
+      .select('*')
+      .eq('slug', slug)
+      .order('created_at', { ascending: false });
+    if (error) {
+      throw new Error(`Gagal memuat ucapan RSVP: ${error.message}`);
+    }
+    return (data || []).map(dbRowToRsvp).filter(Boolean);
+  }
+
   const entries = readStoredRsvps();
   return entries
     .filter((entry) => entry && entry.slug === slug)
@@ -352,6 +506,29 @@ export async function addRsvpEntry(rawSlug, { guestName, attendance, message }) 
     throw new Error('Tuliskan ucapan singkat minimal 4 karakter.');
   }
 
+  const nowIso = new Date().toISOString();
+
+  if (isSupabaseConfigured()) {
+    const row = rsvpToDbRow({
+      slug,
+      guestName: cleanName.slice(0, 80),
+      attendance: cleanAttendance,
+      message: cleanMessage.slice(0, 400),
+      createdAt: nowIso,
+    });
+
+    const { data, error } = await supabase
+      .from('rsvp_entries')
+      .insert(row)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(`Gagal menyimpan ucapan RSVP: ${error.message}`);
+    }
+    return dbRowToRsvp(data);
+  }
+
   const entries = readStoredRsvps();
   const newEntry = {
     id: `rsvp-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
@@ -359,7 +536,7 @@ export async function addRsvpEntry(rawSlug, { guestName, attendance, message }) 
     guestName: cleanName.slice(0, 80),
     attendance: cleanAttendance,
     message: cleanMessage.slice(0, 400),
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso,
   };
 
   entries.unshift(newEntry);

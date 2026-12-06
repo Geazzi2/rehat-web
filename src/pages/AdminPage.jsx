@@ -4,6 +4,7 @@ import AdminOrdersTab from '../components/admin/AdminOrdersTab.jsx';
 import AdminWebPublisherTab from '../components/admin/AdminWebPublisherTab.jsx';
 import AdminAnalyticsTab from '../components/admin/AdminAnalyticsTab.jsx';
 import { listOrders } from '../services/orderStore.js';
+import { isSupabaseConfigured } from '../lib/supabaseClient.js';
 
 function AdminDashboardContent({ onLogout }) {
   const [activeTab, setActiveTab] = useState('orders');
@@ -25,6 +26,7 @@ function AdminDashboardContent({ onLogout }) {
   const activeExpressCount = orders.filter(
     (order) => order.isExpress && order.status !== 'selesai',
   ).length;
+  const supabaseActive = isSupabaseConfigured();
 
   const tabs = [
     { id: 'orders', label: 'Antrean Pesanan', count: orders.length },
@@ -52,6 +54,15 @@ function AdminDashboardContent({ onLogout }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <span
+            className={`rounded border px-2.5 py-1 font-mono text-xs font-semibold ${
+              supabaseActive
+                ? 'border-pine bg-paper text-pine'
+                : 'border-hairline bg-card text-muted'
+            }`}
+          >
+            {supabaseActive ? 'DB: SUPABASE' : 'DB: LOKAL'}
+          </span>
           {activeExpressCount > 0 && (
             <span className="rounded bg-terracotta-soft px-2.5 py-1 font-mono text-xs font-semibold text-terracotta">
               {activeExpressCount} EXPRESS AKTIF
