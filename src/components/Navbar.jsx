@@ -5,7 +5,6 @@ import { BRAND_META } from '../data/catalog.js';
 const NAV_LINKS = [
   { to: '/', label: 'Katalog' },
   { to: '/tracker', label: 'Lacak Pesanan' },
-  { to: '/admin', label: 'Admin' },
 ];
 
 export default function Navbar() {

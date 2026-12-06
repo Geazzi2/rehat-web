@@ -7,6 +7,7 @@ colors:
   accent-terracotta: "#C85A32"
   accent-terracotta-soft: "#F7EAE4"
   bg-paper: "#F6F4EE"
+  bg-paper-deep: "#F1EEE6"
   surface-card: "#FCFBF7"
   border-hairline: "#E2DDD2"
   ink-primary: "#1C1B18"

@@ -5,7 +5,7 @@ import { buildWhatsAppSupportUrl } from '../data/paymentConfig.js';
 import {
   ORDER_STATUSES,
   getOrderByCode,
-  listOrders,
+  listMyDeviceOrders,
 } from '../services/orderStore.js';
 import OrderProgressStepper from '../components/OrderProgressStepper.jsx';
 import PaymentProofUploader from '../components/PaymentProofUploader.jsx';
@@ -30,11 +30,11 @@ export default function TrackerPage() {
     setIsLoading(true);
 
     Promise.all([
-      listOrders(),
+      listMyDeviceOrders(),
       queryCode ? getOrderByCode(queryCode) : Promise.resolve(null),
-    ]).then(([allOrders, matchedOrder]) => {
+    ]).then(([deviceOrders, matchedOrder]) => {
       if (!active) return;
-      setLocalOrders(allOrders);
+      setLocalOrders(deviceOrders);
       setOrder(matchedOrder);
       setIsLoading(false);
     });

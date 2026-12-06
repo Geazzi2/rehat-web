@@ -1,27 +1,29 @@
+import { ShieldCheck } from 'lucide-react';
+
 const ORDER_STEPS = [
   {
-    step: '1',
+    step: '01',
     title: 'Pilih Paket',
     detail:
       'Tentukan SKU layanan atau paket bundling sesuai jumlah halaman, slide, atau jenis halaman web serta estimasi SLA.',
   },
   {
-    step: '2',
+    step: '02',
     title: 'Centang Add-On',
     detail:
       'Tambahkan opsi kontekstual di checkout bila perlu: Express 3–6 jam, file mentah editable, atau hapus watermark.',
   },
   {
-    step: '3',
+    step: '03',
     title: 'Transfer & Lacak',
     detail:
-      'Kirim materi mentah beserta konfirmasi pembayaran, lalu pantau progres pengerjaan memakai Kode Order RHT-.',
+      'Kirim materi mentah beserta bukti bayar, lalu pantau progres 5 tahap pengerjaan memakai Kode Order RHT-.',
   },
   {
-    step: '4',
+    step: '04',
     title: 'Terima Hasil & Nota',
     detail:
-      'Unduh dokumen siap kirim atau tautan /p/:slug bersama nota digital dan kuota revisi sesuai paket.',
+      'Unduh dokumen jadi atau tautan /p/:slug bersama nota digital resmi dan kuota revisi sesuai paket.',
   },
 ];
 
@@ -38,14 +40,12 @@ export default function WorkflowAndEthics() {
           </p>
         </div>
 
-        <ol className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 1 Panel Ledger Studio Horizontal Terpadu (4 Kolom Dipisah Garis Tipis) */}
+        <ol className="mt-8 grid grid-cols-1 divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-card lg:grid-cols-4 lg:divide-x lg:divide-y-0">
           {ORDER_STEPS.map((item) => (
-            <li
-              key={item.step}
-              className="rounded-xl border border-hairline bg-card p-5"
-            >
-              <span className="inline-block rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-semibold text-pine">
-                LANGKAH {item.step}
+            <li key={item.step} className="p-5 sm:p-6">
+              <span className="block font-mono text-2xl font-bold tracking-tight text-pine">
+                {item.step}
               </span>
               <h3 className="mt-3 font-display text-lg font-semibold text-ink">
                 {item.title}
@@ -57,26 +57,28 @@ export default function WorkflowAndEthics() {
           ))}
         </ol>
 
-        <div className="mt-8 rounded-xl border border-hairline bg-card p-6">
+        {/* Pita Kontras Hijau Pinus Solid — Etika & Privasi */}
+        <div className="mt-8 rounded-xl bg-pine p-6 text-card sm:p-8">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-12 md:items-start">
             <div className="md:col-span-4">
-              <span className="inline-block rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
+              <span className="inline-flex items-center gap-1.5 rounded bg-card/15 px-2.5 py-1 font-mono text-xs font-semibold text-card">
+                <ShieldCheck size={14} strokeWidth={1.5} aria-hidden="true" />
                 ETIKA &amp; PRIVASI
               </span>
-              <h3 className="mt-2.5 font-display text-xl font-semibold text-ink">
+              <h3 className="mt-3 font-display text-xl font-bold text-card sm:text-2xl">
                 Rekayasa Tampilan, Bukan Jasa Joki
               </h3>
             </div>
 
-            <div className="space-y-3 text-sm leading-relaxed text-muted md:col-span-8 md:border-l md:border-hairline md:pl-6">
+            <div className="space-y-3 border-t border-card/20 pt-5 text-sm leading-relaxed text-card/90 md:col-span-8 md:border-t-0 md:border-l md:pt-0 md:pl-7">
               <p className="m-0">
-                <strong className="font-semibold text-ink">
+                <strong className="font-semibold text-card">
                   Khusus formatting &amp; rekayasa halaman:
                 </strong>{' '}
                 REHAT hanya menata ulang tata letak, tipografi, struktur slide, CV, dan halaman web berdasarkan materi mentah yang disiapkan klien. Kami tidak menerima pengerjaan isi tugas akademik, skripsi, atau penulisan karya ilmiah atas nama klien.
               </p>
               <p className="m-0">
-                <strong className="font-semibold text-ink">
+                <strong className="font-semibold text-card">
                   Kerahasiaan berkas &amp; data:
                 </strong>{' '}
                 Seluruh dokumen, foto, dan data pribadi klien hanya digunakan untuk menyelesaikan pesanan dan tidak dipublikasikan sebagai portofolio tanpa persetujuan tertulis.

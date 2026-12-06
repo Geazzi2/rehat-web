@@ -60,8 +60,7 @@ export default function AdminAuthGate({ children }) {
           Akses Admin REHAT
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          Akses khusus tim studio. Atur{' '}
-          <span className="font-mono text-ink">VITE_ADMIN_PIN</span> di variabel lingkungan sebelum deploy.
+          Akses terbatas untuk tim operasional REHAT. Masukkan PIN studio untuk mengelola antrean pesanan dan penerbitan halaman.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>

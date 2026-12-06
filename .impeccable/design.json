@@ -34,6 +34,12 @@
         "canonical": "#F6F4EE",
         "tonalRamp": ["#1C1B18", "#3B3832", "#5C5850", "#868075", "#B3ACA0", "#D7D1C5", "#E2DDD2", "#F6F4EE"]
       },
+      "bg-paper-deep": {
+        "role": "neutral",
+        "displayName": "Warm Paper Deep",
+        "canonical": "#F1EEE6",
+        "tonalRamp": ["#1C1B18", "#3B3832", "#5C5850", "#868075", "#B3ACA0", "#D7D1C5", "#E2DDD2", "#F1EEE6"]
+      },
       "surface-card": {
         "role": "neutral",
         "displayName": "Studio Card",

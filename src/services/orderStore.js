@@ -7,6 +7,7 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient.js';
 
 const STORAGE_KEY = 'rehat_orders_v1';
+const DEVICE_ORDER_CODES_KEY = 'rehat_device_order_codes_v1';
 
 export const ORDER_STATUSES = {
   menunggu_pembayaran: {
@@ -174,6 +175,35 @@ function writeRawOrders(orders) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
 }
 
+export function readDeviceOrderCodes() {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return [];
+  }
+  try {
+    const raw = window.localStorage.getItem(DEVICE_ORDER_CODES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return [
+      ...new Set(
+        parsed.map((code) => String(code || '').trim().toUpperCase()).filter(Boolean),
+      ),
+    ];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberDeviceOrderCode(orderCode) {
+  const normalized = String(orderCode || '').trim().toUpperCase();
+  if (!normalized || typeof window === 'undefined' || !window.localStorage) {
+    return;
+  }
+  const existing = readDeviceOrderCodes();
+  const next = [normalized, ...existing.filter((code) => code !== normalized)];
+  window.localStorage.setItem(DEVICE_ORDER_CODES_KEY, JSON.stringify(next));
+}
+
 function formatDateSegment(date = new Date()) {
   const yy = String(date.getFullYear()).slice(-2);
   const mm = String(date.getMonth() + 1).padStart(2, '0');
@@ -219,6 +249,38 @@ export async function listOrders() {
 
   const orders = readRawOrders();
   return [...orders].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+}
+
+/**
+ * Mengambil hanya riwayat pesanan yang pernah dibuat dari perangkat ini
+ * (berdasarkan daftar kode di `rehat_device_order_codes_v1`), menjaga privasi
+ * pembeli agar tidak melihat pesanan pelanggan lain di mode Supabase maupun lokal.
+ */
+export async function listMyDeviceOrders() {
+  const deviceCodes = readDeviceOrderCodes();
+  if (deviceCodes.length === 0) {
+    return [];
+  }
+
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .in('order_code', deviceCodes)
+      .order('created_at', { ascending: false });
+    if (error) {
+      throw new Error(`Gagal memuat riwayat pesanan perangkat: ${error.message}`);
+    }
+    return (data || []).map(dbRowToOrder).filter(Boolean);
+  }
+
+  const allowedSet = new Set(deviceCodes);
+  const orders = readRawOrders().filter((order) =>
+    allowedSet.has(String(order.orderCode).toUpperCase()),
+  );
+  return orders.sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 }
@@ -330,7 +392,9 @@ export async function createOrder({
         .single();
 
       if (!error && data) {
-        return dbRowToOrder(data);
+        const created = dbRowToOrder(data);
+        rememberDeviceOrderCode(created.orderCode);
+        return created;
       }
 
       if (error?.code === '23505') {
@@ -353,6 +417,7 @@ export async function createOrder({
 
   orders.unshift(newOrder);
   writeRawOrders(orders);
+  rememberDeviceOrderCode(newOrder.orderCode);
   return newOrder;
 }
 

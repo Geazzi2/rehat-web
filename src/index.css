@@ -2,6 +2,7 @@
 
 :root {
   --bg-paper: #F6F4EE;
+  --bg-paper-deep: #F1EEE6;
   --surface-card: #FCFBF7;
   --border-hairline: #E2DDD2;
   --ink-primary: #1C1B18;
@@ -14,6 +15,7 @@
 
 @theme {
   --color-paper: #F6F4EE;
+  --color-paper-deep: #F1EEE6;
   --color-card: #FCFBF7;
   --color-hairline: #E2DDD2;
   --color-ink: #1C1B18;
@@ -75,6 +77,12 @@ pre {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+}
+
+.studio-dot-grid {
+  background-color: var(--bg-paper-deep);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='1.5' cy='1.5' r='1' fill='%23E2DDD2'/%3E%3C/svg%3E");
+  background-size: 16px 16px;
 }
 
 @media print {
