@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   BRAND_META,
+  BUNDLES,
   calculateOrderQuote,
   formatIDR,
   getCatalogItemBySku,
@@ -94,6 +95,15 @@ export default function CheckoutPage() {
         activeItem.sku === 'BND-02' ||
         activeItem.sku === 'BND-03'),
   );
+
+  const recommendedBundle = useMemo(() => {
+    if (!activeItem || activeItem.type === 'bundle') return null;
+    return (
+      BUNDLES.find((bundle) =>
+        bundle.includedItems.some((entry) => entry.sku === activeItem.sku),
+      ) ?? null
+    );
+  }, [activeItem]);
 
   function handleSelectPackage(nextSku) {
     setSelectedSku(nextSku);
@@ -323,6 +333,41 @@ export default function CheckoutPage() {
                 </p>
               )}
             </section>
+
+            {/* Smart Upsell Bundling Otomatis (1 Strip Tipis, Bukan Nested Card) */}
+            {recommendedBundle && (
+              <div
+                aria-label="Rekomendasi hemat bundling"
+                className="flex flex-col gap-3 border-t border-hairline bg-paper/70 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
+                      HEMAT {formatIDR(recommendedBundle.savings)}
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-ink">
+                      {recommendedBundle.sku}
+                    </span>
+                  </div>
+                  <p className="m-0 mt-1.5 text-xs leading-relaxed text-muted">
+                    Lebih hemat dengan{' '}
+                    <strong className="font-semibold text-ink">
+                      {recommendedBundle.name}
+                    </strong>{' '}
+                    ({formatIDR(recommendedBundle.price)}): sudah termasuk{' '}
+                    {recommendedBundle.compositionLabel}.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectPackage(recommendedBundle.sku)}
+                  className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-pine bg-card px-3.5 py-2 font-mono text-xs font-semibold text-pine transition-colors duration-150 hover:bg-pine hover:text-card"
+                >
+                  Beralih ke {recommendedBundle.sku}
+                </button>
+              </div>
+            )}
 
             {/* Bagian 2: Micro Add-Ons Kontekstual */}
             <section className="border-t border-hairline p-5 sm:p-6">

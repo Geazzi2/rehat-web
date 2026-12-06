@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
+    "lucide-react": "^1.88.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -62,6 +63,7 @@ colors:
   accent-terracotta: "#C85A32"
   accent-terracotta-soft: "#F7EAE4"
   bg-paper: "#F6F4EE"
+  bg-paper-deep: "#F1EEE6"
   surface-card: "#FCFBF7"
   border-hairline: "#E2DDD2"
   ink-primary: "#1C1B18"
@@ -463,6 +465,7 @@ export default function App() {
 
 :root {
   --bg-paper: #F6F4EE;
+  --bg-paper-deep: #F1EEE6;
   --surface-card: #FCFBF7;
   --border-hairline: #E2DDD2;
   --ink-primary: #1C1B18;
@@ -475,6 +478,7 @@ export default function App() {
 
 @theme {
   --color-paper: #F6F4EE;
+  --color-paper-deep: #F1EEE6;
   --color-card: #FCFBF7;
   --color-hairline: #E2DDD2;
   --color-ink: #1C1B18;
@@ -536,6 +540,12 @@ pre {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+}
+
+.studio-dot-grid {
+  background-color: var(--bg-paper-deep);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='1.5' cy='1.5' r='1' fill='%23E2DDD2'/%3E%3C/svg%3E");
+  background-size: 16px 16px;
 }
 
 @media print {
@@ -645,8 +655,7 @@ export default function AdminAuthGate({ children }) {
           Akses Admin REHAT
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          Akses khusus tim studio. Atur{' '}
-          <span className="font-mono text-ink">VITE_ADMIN_PIN</span> di variabel lingkungan sebelum deploy.
+          Akses terbatas untuk tim operasional REHAT. Masukkan PIN studio untuk mengelola antrean pesanan dan penerbitan halaman.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
@@ -696,66 +705,385 @@ export default function AdminAuthGate({ children }) {
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
+import { ArrowRight, Mail, MapPin, MoveHorizontal, X } from 'lucide-react';
 import { formatIDR, getCatalogItemBySku } from '../data/catalog.js';
 
-const BEFORE_AFTER_SAMPLES = {
+const SKU_MODAL_META = {
   'AKD-DOC-01': {
     label: 'Dokumen & Makalah',
-    beforeTitle: 'BAB 1 PENDAHULUAN latar belakang masalah',
-    beforeLines: [
-      'Penelitian ini membahas sistem pengelolaan jadwal praktikum di laboratorium kampus karena selama ini pencatatan masih dilakukan secara manual di kertas yang sering terselip dan tidak memiliki format spasi maupun penomoran halaman yang konsisten antar bab...',
-      '1.2 Rumusan Masalah bagaimana cara merapikan struktur bab dan daftar pustaka agar sesuai pedoman kampus tanpa mengubah isi argumen penulis.',
-    ],
-    afterHeader: 'BAB I · PENDAHULUAN',
-    afterTitle: '1.1 Latar Belakang Masalah',
-    afterBody:
-      'Pencatatan jadwal praktikum laboratorium memerlukan struktur dokumen yang rapi, konsisten pada margin 4-4-3-3, dan mudah ditelusuri melalui daftar isi otomatis.',
-    afterMeta: ['Margin & Spasi 1.5 Seragam', 'Daftar Isi Otomatis', 'Penomoran Halaman Rapi'],
+    beforeFile: 'DRAFT_MAKALAH_FINAL_V2.DOCX',
+    beforeNote: 'Margin acak · Spasi padat · Penomoran tidak seragam',
   },
   'AKD-PPT-01': {
     label: 'PPT Express Basic',
-    beforeTitle: 'SLIDE 3 - PENJELASAN MATERI DISKUSI KELOMPOK',
-    beforeLines: [
-      'Berikut ini adalah rangkuman panjang dari buku teks halaman 42 sampai 48 mengenai tahapan riset pasar mulai dari pengumpulan kuesioner, tabulasi data mentah, sampai penyusunan kesimpulan akhir yang seluruhnya ditempel dalam satu kotak paragraf rapat.',
-    ],
-    afterHeader: '03 / 08 · ALUR RISET PASAR',
-    afterTitle: 'Tiga Tahap Utama Pengumpulan Data',
-    afterBody:
-      'Materi diringkas menjadi struktur visual berpoin sehingga audiens dapat menangkap inti slide dalam 5 detik.',
-    afterMeta: ['1. Kuesioner Terarah', '2. Tabulasi Bersih', '3. Intisari Temuan'],
+    beforeFile: 'PRESENTASI_KELOMPOK.PPTX',
+    beforeNote: 'Tembok teks 1 paragraf · Bullet default menumpuk',
   },
   'AKD-CV-01': {
     label: 'CV ATS-Friendly',
-    beforeTitle: 'CURRICULUM VITAE - DATA PRIBADI LENGKAP',
-    beforeLines: [
-      'Nama: Raka Pratama | TTL: Bandung | Alamat lengkap RT 02 RW 05 | Hobi: Membaca, Musik | Pengalaman: Pernah ikut kepanitiaan kampus bagian acara dan membantu desain poster di organisasi mahasiswa tahun lalu serta magang administrasi.',
-    ],
-    afterHeader: 'RAKA PRATAMA · BANDUNG, ID',
-    afterTitle: 'Pengalaman Relevan & Keterampilan Inti',
-    afterBody:
-      'Koordinator Acara — Himpunan Mahasiswa (2025): Mengelola linimasa 4 rangkaian seminar dan mengoordinasikan 12 anggota divisi operasional.',
-    afterMeta: ['1 Kolom Ramah Sistem ATS', 'Hierarki Tanggal Rata Kanan', 'Poin Berbasis Peran Nyata'],
+    beforeFile: 'CV_LAMA_2025.DOCX',
+    beforeNote: 'Biodata tak relevan · Tanpa hierarki pemindaian HRD',
   },
   'AKD-PPT-02': {
     label: 'PPT Pro Pitch',
-    beforeTitle: 'PITCH DECK PRESENTASI PROPOSAL PROGRAM',
-    beforeLines: [
-      'Masalah utama adalah banyak UMKM sekitar kampus belum punya katalog produk yang tertata, lalu solusi kami membuat halaman katalog ringan. Target pasar mahasiswa dan pemilik usaha kecil. Rencana implementasi dilakukan dalam 3 bulan ke depan.',
-    ],
-    afterHeader: 'PROPOSAL PROGRAM · RINGKASAN EKSEKUTIF',
-    afterTitle: 'Dari Katalog Manual ke Pemesanan Terstruktur',
-    afterBody:
-      'Alur visual memisahkan konteks masalah, skema solusi, dan jadwal eksekusi dalam satu kanvas presentasi siap tayang (PDF & PPTX).',
-    afterMeta: ['Hierarki Visual Pitch', 'Slide Terstruktur & Editable', 'Siap Presentasi Sidang/Lomba'],
+    beforeFile: 'DRAFT_PROPOSAL_AWAL.PPTX',
+    beforeNote: 'Masalah, solusi & jadwal menumpuk di satu slide polos',
   },
 };
+
+function BeforeMockup({ sku }) {
+  const meta = SKU_MODAL_META[sku] ?? SKU_MODAL_META['AKD-DOC-01'];
+
+  return (
+    <div className="flex h-full flex-col justify-between bg-paper-deep p-4 sm:p-6">
+      <div>
+        <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
+          <span className="truncate font-mono text-xs font-semibold text-muted">
+            {meta.beforeFile}
+          </span>
+          <span className="shrink-0 rounded bg-ink px-2 py-0.5 font-mono text-xs text-paper">
+            SEBELUM
+          </span>
+        </div>
+
+        {sku === 'AKD-DOC-01' && (
+          <div className="mt-3 space-y-2 text-xs leading-snug text-muted">
+            <p className="m-0 font-bold uppercase text-ink">
+              BAB 1 PENDAHULUAN latar belakang masalah
+            </p>
+            <p className="m-0">
+              Penelitian ini membahas pengelolaan jadwal praktikum laboratorium kampus karena selama ini pencatatan masih dilakukan manual di lembar kertas yang sering terselip dan tidak memiliki spasi maupun penomoran halaman konsisten antar bab.
+            </p>
+            <p className="m-0 pl-2 font-semibold text-ink">
+              1.2 Rumusan Masalah (tanpa 1.1)
+            </p>
+            <p className="m-0">
+              Bagaimana merapikan margin 4-4-3-3, daftar isi, dan hierarki sub-bab sesuai pedoman tanpa mengubah isi argumen penulis?
+            </p>
+          </div>
+        )}
+
+        {sku === 'AKD-PPT-01' && (
+          <div className="mt-3 space-y-2 text-xs leading-snug text-muted">
+            <p className="m-0 font-bold text-ink">
+              SLIDE 3 - PENJELASAN MATERI DISKUSI KELOMPOK
+            </p>
+            <p className="m-0">
+              Rangkuman panjang dari buku teks halaman 42 sampai 48 mengenai tahapan riset pasar mulai dari pengumpulan kuesioner, tabulasi data mentah, hingga penyusunan kesimpulan akhir ditempel penuh dalam satu kotak teks rapat.
+            </p>
+            <ul className="m-0 list-disc space-y-0.5 pl-4">
+              <li>Menyusun pertanyaan kuesioner lapangan</li>
+              <li>Mengelompokkan tabulasi jawaban responden</li>
+              <li>Menarik kesimpulan ringkas untuk diskusi</li>
+            </ul>
+          </div>
+        )}
+
+        {sku === 'AKD-CV-01' && (
+          <div className="mt-3 space-y-2 text-xs leading-snug text-muted">
+            <p className="m-0 font-bold uppercase text-ink">
+              CURRICULUM VITAE - DATA PRIBADI LENGKAP
+            </p>
+            <p className="m-0">
+              Nama: Raka Pratama | TTL: Bandung, 12 Mei 2004 | Alamat Lengkap: Jl. Melati RT 02 RW 05 Kec. Sukajadi | Hobi: Membaca, Musik, Futsal | Status: Belum Menikah.
+            </p>
+            <p className="m-0">
+              Pengalaman: Pernah ikut kepanitiaan seminar kampus di divisi acara tahun lalu, bantu bikin poster kegiatan himpunan, dan pernah magang administrasi kantor selama liburan semester.
+            </p>
+          </div>
+        )}
+
+        {sku === 'AKD-PPT-02' && (
+          <div className="mt-3 space-y-2 text-xs leading-snug text-muted">
+            <p className="m-0 font-bold uppercase text-ink">
+              PROPOSAL PROGRAM - RINGKASAN LENGKAP
+            </p>
+            <p className="m-0">
+              Masalah: Banyak UMKM sekitar kampus belum punya katalog tertata sehingga pembeli bingung harga dan waktu pengerjaan.
+            </p>
+            <p className="m-0">
+              Solusi: Membuat katalog ringkas dengan rincian SKU &amp; harga modular agar pemesanan cepat.
+            </p>
+            <p className="m-0">
+              Jadwal: Bulan 1 riset kebutuhan, Bulan 2 bangun antarmuka &amp; uji, Bulan 3 peluncuran bertahap ke mahasiswa.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 border-t border-hairline pt-2 font-mono text-xs text-muted">
+        {meta.beforeNote}
+      </div>
+    </div>
+  );
+}
+
+function AfterMockup({ sku }) {
+  if (sku === 'AKD-DOC-01') {
+    return (
+      <div className="flex h-full flex-col justify-between bg-card p-4 sm:p-6">
+        <div>
+          {/* Running Header A4 */}
+          <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
+            <span className="font-mono text-xs font-semibold text-pine">
+              BAB I · PENDAHULUAN
+            </span>
+            <span className="rounded bg-pine px-2 py-0.5 font-mono text-xs font-medium text-card">
+              SESUDAH · A4
+            </span>
+          </div>
+
+          {/* Simulasi Margin & Hierarki Bab + Ringkasan Daftar Isi */}
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-12">
+            <div className="border-l-2 border-hairline pl-3 sm:col-span-8">
+              <h3 className="font-display text-base font-bold text-ink">
+                1.1 Latar Belakang Masalah
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                Pengelolaan jadwal praktikum laboratorium memerlukan struktur dokumen rapi dengan margin 4-4-3-3 dan spasi 1.5 yang konsisten antar bab.
+              </p>
+              <h4 className="mt-3 font-display text-sm font-semibold text-ink">
+                1.2 Rumusan Masalah
+              </h4>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Menyelaraskan tata letak bab dan daftar isi otomatis tanpa mengubah argumen penulis.
+              </p>
+            </div>
+
+            <div className="border-t border-hairline pt-3 sm:col-span-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3">
+              <span className="block font-mono text-xs font-semibold text-pine">
+                DAFTAR ISI
+              </span>
+              <ul className="mt-2 space-y-1.5 font-mono text-xs text-muted">
+                <li className="flex justify-between gap-2">
+                  <span>1.1 Latar</span>
+                  <span className="text-ink">04</span>
+                </li>
+                <li className="flex justify-between gap-2">
+                  <span>1.2 Rumusan</span>
+                  <span className="text-ink">06</span>
+                </li>
+                <li className="flex justify-between gap-2">
+                  <span>2.1 Tinjauan</span>
+                  <span className="text-ink">09</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between border-t border-hairline pt-2 font-mono text-xs text-muted">
+          <span>Margin 4-4-3-3 · Spasi 1.5</span>
+          <span className="font-semibold text-ink">Hal. 04</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (sku === 'AKD-PPT-01') {
+    return (
+      <div className="flex h-full flex-col justify-between bg-card p-4 sm:p-6">
+        <div>
+          <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
+            <span className="font-mono text-xs font-semibold text-pine">
+              03 / 08 · ALUR RISET PASAR
+            </span>
+            <span className="rounded bg-pine px-2 py-0.5 font-mono text-xs font-medium text-card">
+              SLIDE 16:9
+            </span>
+          </div>
+
+          <h3 className="mt-4 font-display text-xl font-bold leading-snug text-ink">
+            Tiga Tahap Utama Pengumpulan Data
+          </h3>
+
+          <div className="mt-4 grid grid-cols-3 gap-3 border-t border-hairline pt-4">
+            {[
+              {
+                num: '01',
+                title: 'Kuesioner',
+                desc: 'Pertanyaan terarah ke responden inti.',
+              },
+              {
+                num: '02',
+                title: 'Tabulasi',
+                desc: 'Rekap jawaban bersih bebas duplikasi.',
+              },
+              {
+                num: '03',
+                title: 'Intisari',
+                desc: 'Poin temuan siap dipresentasikan.',
+              },
+            ].map((col) => (
+              <div key={col.num}>
+                <span className="block font-mono text-lg font-bold text-pine">
+                  {col.num}
+                </span>
+                <p className="mt-1 font-display text-xs font-semibold text-ink sm:text-sm">
+                  {col.title}
+                </p>
+                <p className="mt-1 text-xs leading-snug text-muted">
+                  {col.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between border-t border-hairline pt-2 font-mono text-xs text-muted">
+          <span>3 Poin Visual · Bebas Tembok Teks</span>
+          <span className="text-ink">PDF</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (sku === 'AKD-CV-01') {
+    return (
+      <div className="flex h-full flex-col justify-between bg-card p-4 sm:p-6">
+        <div>
+          {/* Header CV 1 Kolom ATS */}
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-ink pb-2.5">
+            <div>
+              <h3 className="font-display text-lg font-bold tracking-tight text-ink">
+                RAKA PRATAMA
+              </h3>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin size={12} strokeWidth={1.5} aria-hidden="true" />
+                  Bandung
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono">
+                  <Mail size={12} strokeWidth={1.5} aria-hidden="true" />
+                  raka@email.id
+                </span>
+              </div>
+            </div>
+            <span className="rounded bg-pine px-2 py-0.5 font-mono text-xs font-medium text-card">
+              ATS 1 HAL
+            </span>
+          </div>
+
+          {/* Seksi Pengalaman */}
+          <div className="mt-3">
+            <span className="block font-mono text-xs font-semibold text-pine">
+              PENGALAMAN RELEVAN
+            </span>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <strong className="text-xs font-semibold text-ink sm:text-sm">
+                Koordinator Acara — Himpunan Mahasiswa
+              </strong>
+              <span className="shrink-0 font-mono text-xs text-muted">
+                2025 – 2026
+              </span>
+            </div>
+            <ul className="mt-1 space-y-1 pl-4 text-xs leading-snug text-muted list-disc">
+              <li>Mengelola linimasa 4 rangkaian seminar bersama 12 anggota divisi.</li>
+              <li>Menyusun dokumentasi evaluasi dan materi publikasi acara.</li>
+            </ul>
+          </div>
+
+          {/* Seksi Pendidikan */}
+          <div className="mt-3 border-t border-hairline pt-2.5">
+            <span className="block font-mono text-xs font-semibold text-pine">
+              PENDIDIKAN
+            </span>
+            <div className="mt-1 flex items-baseline justify-between gap-2 text-xs">
+              <span className="font-semibold text-ink">
+                S1 Sistem Informasi — Universitas Negeri
+              </span>
+              <span className="shrink-0 font-mono text-muted">2023 – 2027</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between border-t border-hairline pt-2 font-mono text-xs text-muted">
+          <span>Struktur 1 Kolom Standar HRD</span>
+          <span className="text-ink">PDF</span>
+        </div>
+      </div>
+    );
+  }
+
+  // AKD-PPT-02 (Pitch Deck Split Pinus + Linimasa 3 Bulan)
+  return (
+    <div className="grid h-full grid-cols-1 bg-card sm:grid-cols-12">
+      {/* Blok Aksen Hijau Pinus Kiri */}
+      <div className="flex flex-col justify-between bg-pine p-4 text-card sm:col-span-5 sm:p-5">
+        <div>
+          <span className="font-mono text-xs text-card/80">
+            PITCH DECK · 16:9
+          </span>
+          <h3 className="mt-3 font-display text-lg font-bold leading-snug text-card">
+            Dari Katalog Manual ke Pemesanan Terstruktur
+          </h3>
+        </div>
+        <span className="mt-3 font-mono text-xs text-card/80">
+          PDF &amp; PPTX EDITABLE
+        </span>
+      </div>
+
+      {/* Sisi Kanan: Masalah -> Solusi & Batang Linimasa 3 Bulan */}
+      <div className="flex flex-col justify-between p-4 sm:col-span-7 sm:p-5">
+        <div>
+          <div className="flex items-center gap-2 font-mono text-xs font-semibold text-pine">
+            <span>MASALAH</span>
+            <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+            <span>SOLUSI</span>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-2 gap-3 border-b border-hairline pb-3 text-xs leading-snug">
+            <div>
+              <span className="font-semibold text-ink">Tanpa Ruang Lingkup</span>
+              <p className="mt-0.5 text-muted">
+                Pembeli ragu karena harga dan estimasi jam tidak tertulis jelas.
+              </p>
+            </div>
+            <div>
+              <span className="font-semibold text-pine">Katalog Modular</span>
+              <p className="mt-0.5 text-muted">
+                SKU transparan dengan kalkulator SLA otomatis di checkout.
+              </p>
+            </div>
+          </div>
+
+          {/* Batang Linimasa 3 Bulan */}
+          <div className="mt-3">
+            <span className="block font-mono text-xs font-semibold text-muted">
+              LINIMASA EKSEKUSI 3 BULAN
+            </span>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {[
+                { month: 'BLN 1', label: 'Riset SKU', tone: 'bg-pine' },
+                { month: 'BLN 2', label: 'Prototipe', tone: 'bg-pine' },
+                { month: 'BLN 3', label: 'Rilis Beta', tone: 'bg-terracotta' },
+              ].map((bar) => (
+                <div key={bar.month}>
+                  <div className={`h-2 w-full rounded-sm ${bar.tone}`} />
+                  <span className="mt-1 block font-mono text-xs font-semibold text-ink">
+                    {bar.month}
+                  </span>
+                  <span className="block text-xs text-muted">{bar.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-3 border-t border-hairline pt-2 font-mono text-xs text-muted">
+          Hierarki Editorial · Siap Sidang &amp; Lomba
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function BeforeAfterModal({ previewSku, sourceItem, onClose }) {
   const [splitPercent, setSplitPercent] = useState(50);
 
   const targetItem = getCatalogItemBySku(previewSku) ?? sourceItem;
-  const sample =
-    BEFORE_AFTER_SAMPLES[previewSku] ?? BEFORE_AFTER_SAMPLES['AKD-DOC-01'];
+  const skuKey = SKU_MODAL_META[previewSku] ? previewSku : 'AKD-DOC-01';
+  const meta = SKU_MODAL_META[skuKey];
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -779,7 +1107,7 @@ export default function BeforeAfterModal({ previewSku, sourceItem, onClose }) {
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-hairline bg-card text-ink"
+        className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-hairline bg-card text-ink"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4 sm:px-6">
@@ -796,7 +1124,7 @@ export default function BeforeAfterModal({ previewSku, sourceItem, onClose }) {
               id="before-after-modal-title"
               className="mt-2 font-display text-xl font-bold text-ink"
             >
-              Perbandingan Before-After: {sample.label}
+              Perbandingan Before-After: {meta.label}
             </h2>
           </div>
 
@@ -806,14 +1134,7 @@ export default function BeforeAfterModal({ previewSku, sourceItem, onClose }) {
             aria-label="Tutup jendela pratinjau"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-paper text-ink transition-colors duration-150 hover:border-ink"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M4 4L12 12M12 4L4 12"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-              />
-            </svg>
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
 
@@ -828,71 +1149,19 @@ export default function BeforeAfterModal({ previewSku, sourceItem, onClose }) {
           </div>
 
           {/* Interactive Comparison Stage */}
-          <div className="relative mt-3 min-h-[300px] select-none overflow-hidden rounded-lg border border-hairline bg-paper sm:min-h-[320px]">
-            {/* AFTER layer (base) */}
-            <div className="flex min-h-[300px] flex-col justify-between bg-card p-5 sm:min-h-[320px] sm:p-7">
-              <div>
-                <div className="flex items-center justify-between gap-2 border-b border-hairline pb-3">
-                  <span className="font-mono text-xs font-semibold text-pine">
-                    {sample.afterHeader}
-                  </span>
-                  <span className="rounded bg-pine px-2 py-0.5 font-mono text-xs font-medium text-card">
-                    SESUDAH · REHAT
-                  </span>
-                </div>
-
-                <h3 className="mt-5 font-display text-xl font-bold leading-snug text-ink sm:text-2xl">
-                  {sample.afterTitle}
-                </h3>
-                <p className="mt-3 max-w-[56ch] text-sm leading-relaxed text-muted">
-                  {sample.afterBody}
-                </p>
-              </div>
-
-              <div className="mt-6 grid grid-cols-1 gap-2 border-t border-hairline pt-4 sm:grid-cols-3">
-                {sample.afterMeta.map((point) => (
-                  <div
-                    key={point}
-                    className="font-mono text-xs font-medium text-ink"
-                  >
-                    {point}
-                  </div>
-                ))}
-              </div>
+          <div className="relative mt-3 min-h-[340px] select-none overflow-hidden rounded-lg border border-hairline bg-paper sm:min-h-[350px]">
+            {/* AFTER layer (base, determines exact container height) */}
+            <div className="min-h-[340px] sm:min-h-[350px]">
+              <AfterMockup sku={skuKey} />
             </div>
 
             {/* BEFORE layer (clipped left portion) */}
             <div
               aria-hidden="true"
               style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
-              className="pointer-events-none absolute inset-0 flex flex-col justify-between bg-[#EAE5D9] p-5 sm:p-7"
+              className="pointer-events-none absolute inset-0"
             >
-              <div>
-                <div className="flex items-center justify-between gap-2 border-b border-[#CFC8B9] pb-2">
-                  <span className="font-mono text-xs font-semibold text-muted">
-                    DRAFT_MENTAH_FINAL_V2.DOCX
-                  </span>
-                  <span className="rounded bg-ink px-2 py-0.5 font-mono text-xs text-paper">
-                    SEBELUM
-                  </span>
-                </div>
-
-                <p className="mt-4 text-sm font-bold uppercase leading-tight tracking-tight text-[#45413B]">
-                  {sample.beforeTitle}
-                </p>
-
-                <div className="mt-2 space-y-2 text-xs leading-snug text-[#5C5850]">
-                  {sample.beforeLines.map((line) => (
-                    <p key={line} className="m-0">
-                      {line}
-                    </p>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-4 border-t border-[#CFC8B9] pt-2 text-xs text-[#6E695F]">
-                Spasi tidak konsisten · Tanpa hierarki visual · Margin belum seragam
-              </div>
+              <BeforeMockup sku={skuKey} />
             </div>
 
             {/* Vertical Divider Handle */}
@@ -902,19 +1171,11 @@ export default function BeforeAfterModal({ previewSku, sourceItem, onClose }) {
               className="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-pine"
             >
               <div className="absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-pine bg-card text-pine">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                  <path
-                    d="M5.5 4.5L2.5 8L5.5 11.5M10.5 4.5L13.5 8L10.5 11.5"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <MoveHorizontal size={16} strokeWidth={1.5} />
               </div>
             </div>
 
-            {/* Full-area interactive range overlay for effortless drag & keyboard control */}
+            {/* Full-area interactive range overlay */}
             <input
               type="range"
               min={5}
@@ -2169,19 +2430,229 @@ export default function HandoverHub({ order }) {
 
 ===== FILE: src\components\HeroSection.jsx =====
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { BRAND_META, BUNDLES, SERVICES, formatIDR } from '../data/catalog.js';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  FileText,
+  FileUser,
+  Globe,
+  MapPin,
+  Presentation,
+  Search,
+} from 'lucide-react';
+import {
+  BRAND_META,
+  BUNDLES,
+  SERVICES,
+  formatIDR,
+  getCatalogItemBySku,
+} from '../data/catalog.js';
+
+const SHOWCASE_TABS = [
+  {
+    id: 'dokumen',
+    label: 'Dokumen',
+    sku: 'AKD-DOC-01',
+    icon: FileText,
+  },
+  {
+    id: 'pitch',
+    label: 'Pitch Slide',
+    sku: 'AKD-PPT-02',
+    icon: Presentation,
+  },
+  {
+    id: 'cv',
+    label: 'CV ATS',
+    sku: 'AKD-CV-01',
+    icon: FileUser,
+  },
+  {
+    id: 'undangan',
+    label: 'Web Undangan',
+    sku: 'WEB-INV-01',
+    icon: Globe,
+  },
+];
+
+function ShowcaseCanvas({ activeTabId }) {
+  if (activeTabId === 'dokumen') {
+    return (
+      <div className="mx-auto w-full max-w-md rounded-lg border border-hairline bg-card p-4">
+        <div className="flex items-center justify-between border-b border-hairline pb-2 font-mono text-xs">
+          <span className="font-semibold text-pine">BAB I · PENDAHULUAN</span>
+          <span className="text-muted">HAL. 04</span>
+        </div>
+        <div className="mt-3 grid grid-cols-12 gap-3">
+          <div className="col-span-8 space-y-2 border-l-2 border-hairline pl-3">
+            <p className="m-0 font-display text-sm font-bold text-ink">
+              1.1 Latar Belakang Masalah
+            </p>
+            <div className="space-y-1.5">
+              <div className="h-1.5 w-full rounded-sm bg-hairline" />
+              <div className="h-1.5 w-11/12 rounded-sm bg-hairline" />
+              <div className="h-1.5 w-4/5 rounded-sm bg-hairline" />
+            </div>
+            <p className="m-0 pt-1 font-display text-xs font-semibold text-ink">
+              1.2 Rumusan Masalah
+            </p>
+            <div className="space-y-1.5">
+              <div className="h-1.5 w-full rounded-sm bg-hairline" />
+              <div className="h-1.5 w-3/4 rounded-sm bg-hairline" />
+            </div>
+          </div>
+          <div className="col-span-4 border-l border-hairline pl-2.5 font-mono text-xs">
+            <span className="block font-semibold text-pine">ISI</span>
+            <div className="mt-2 space-y-1.5 text-muted">
+              <div className="flex justify-between">
+                <span>1.1</span>
+                <span className="text-ink">04</span>
+              </div>
+              <div className="flex justify-between">
+                <span>1.2</span>
+                <span className="text-ink">06</span>
+              </div>
+              <div className="flex justify-between">
+                <span>2.1</span>
+                <span className="text-ink">09</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeTabId === 'pitch') {
+    return (
+      <div className="mx-auto grid w-full max-w-md grid-cols-12 overflow-hidden rounded-lg border border-hairline bg-card">
+        <div className="col-span-5 flex flex-col justify-between bg-pine p-3.5 text-card">
+          <span className="font-mono text-xs text-card/80">PITCH 16:9</span>
+          <p className="m-0 mt-3 font-display text-sm font-bold leading-snug text-card">
+            Katalog Modular Siap Presentasi
+          </p>
+          <span className="mt-4 font-mono text-xs text-card/80">PDF + PPTX</span>
+        </div>
+        <div className="col-span-7 flex flex-col justify-between p-3.5">
+          <div>
+            <span className="font-mono text-xs font-semibold text-pine">
+              MASALAH → SOLUSI
+            </span>
+            <div className="mt-2 space-y-1.5">
+              <div className="h-1.5 w-full rounded-sm bg-hairline" />
+              <div className="h-1.5 w-5/6 rounded-sm bg-hairline" />
+            </div>
+          </div>
+          <div className="mt-4 border-t border-hairline pt-2.5">
+            <span className="block font-mono text-xs text-muted">
+              LINIMASA 3 BULAN
+            </span>
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+              <div className="h-2 rounded-sm bg-pine" />
+              <div className="h-2 rounded-sm bg-pine" />
+              <div className="h-2 rounded-sm bg-terracotta" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeTabId === 'cv') {
+    return (
+      <div className="mx-auto w-full max-w-md rounded-lg border border-hairline bg-card p-4">
+        <div className="flex items-baseline justify-between border-b border-ink pb-2">
+          <div>
+            <p className="m-0 font-display text-sm font-bold text-ink">
+              RAKA PRATAMA
+            </p>
+            <p className="m-0 font-mono text-xs text-muted">
+              Bandung · raka@email.id
+            </p>
+          </div>
+          <span className="rounded bg-pine px-2 py-0.5 font-mono text-xs text-card">
+            ATS 1 HAL
+          </span>
+        </div>
+        <div className="mt-3 space-y-2.5 text-xs">
+          <div>
+            <span className="font-mono font-semibold text-pine">
+              PENGALAMAN
+            </span>
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <span className="font-semibold text-ink">Koordinator Acara</span>
+              <span className="font-mono text-muted">2025–2026</span>
+            </div>
+            <div className="mt-1.5 space-y-1">
+              <div className="h-1.5 w-full rounded-sm bg-hairline" />
+              <div className="h-1.5 w-5/6 rounded-sm bg-hairline" />
+            </div>
+          </div>
+          <div className="border-t border-hairline pt-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-mono font-semibold text-pine">
+                PENDIDIKAN
+              </span>
+              <span className="font-mono text-muted">2023–2027</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Web Undangan
+  return (
+    <div className="mx-auto w-full max-w-md rounded-lg border border-hairline bg-card p-4">
+      <div className="flex items-center justify-between border-b border-hairline pb-2 font-mono text-xs">
+        <span className="text-muted">KEPADA YTH. DINDA</span>
+        <span className="font-semibold text-pine">/p/:slug</span>
+      </div>
+      <p className="m-0 mt-3 font-display text-base font-bold text-ink">
+        Syukuran Kelulusan &amp; Ramah Tamah
+      </p>
+      <div className="mt-3 grid grid-cols-4 gap-1.5 text-center font-mono">
+        {[
+          { v: '14', l: 'HARI' },
+          { v: '06', l: 'JAM' },
+          { v: '32', l: 'MNT' },
+          { v: '18', l: 'DTK' },
+        ].map((unit) => (
+          <div
+            key={unit.l}
+            className="rounded border border-hairline bg-paper py-1.5"
+          >
+            <span className="block text-sm font-bold text-ink">{unit.v}</span>
+            <span className="block text-xs text-muted">{unit.l}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-hairline pt-2 text-xs text-pine">
+        <span className="inline-flex items-center gap-1 font-medium">
+          <MapPin size={13} strokeWidth={1.5} aria-hidden="true" />
+          Taman Cibeunying, Bandung
+        </span>
+        <span className="font-mono font-semibold">MAPS →</span>
+      </div>
+    </div>
+  );
+}
 
 export default function HeroSection({ onJumpToCategory }) {
+  const [activeShowcaseId, setActiveShowcaseId] = useState('dokumen');
   const [orderCode, setOrderCode] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const navigate = useNavigate();
+
+  const currentTab =
+    SHOWCASE_TABS.find((tab) => tab.id === activeShowcaseId) ?? SHOWCASE_TABS[0];
+  const showcaseItem = getCatalogItemBySku(currentTab.sku);
 
   function handleTrackSubmit(event) {
     event.preventDefault();
     const cleaned = orderCode.trim().toUpperCase();
     if (!cleaned) {
-      setErrorMsg('Masukkan Kode Order terlebih dahulu (mis. RHT-2026-001).');
+      setErrorMsg('Masukkan Kode Order terlebih dahulu (mis. RHT-261206-001).');
       return;
     }
     setErrorMsg('');
@@ -2190,19 +2661,20 @@ export default function HeroSection({ onJumpToCategory }) {
 
   return (
     <section className="border-b border-hairline bg-paper">
-      <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-8 sm:py-16">
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-7">
+      <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-8 sm:py-14">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Kolom Kiri: Headline, Subjudul Faktual & Lompat Cepat */}
+          <div className="lg:col-span-6">
             <h1 className="font-display text-3xl font-bold leading-[1.08] tracking-[-0.025em] text-ink sm:text-[2.75rem]">
               {BRAND_META.tagline}
             </h1>
 
-            <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-muted">
+            <p className="mt-4 max-w-[56ch] text-base leading-relaxed text-muted">
               Jasa rekayasa tata letak dokumen, dek presentasi, CV ATS-Friendly, dan halaman web interaktif mulai{' '}
               <span className="font-mono font-semibold text-ink">
                 {formatIDR(BRAND_META.startingPrice)}
               </span>
-              . Pilih paket dasar sesuai batas kebutuhan, lalu tambahkan micro add-ons kontekstual hanya jika diperlukan di tahap checkout.
+              . Pilih paket dasar sesuai batas kebutuhan, lalu tambahkan micro add-ons kontekstual hanya jika diperlukan di checkout.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -2236,7 +2708,7 @@ export default function HeroSection({ onJumpToCategory }) {
                 </strong>
               </span>
               <span>
-                SLA Standar:{' '}
+                SLA:{' '}
                 <strong className="font-mono font-semibold text-ink">
                   12–24 JAM
                 </strong>{' '}
@@ -2249,66 +2721,131 @@ export default function HeroSection({ onJumpToCategory }) {
             </div>
           </div>
 
+          {/* Kolom Kanan: Etalase Studio Interaktif (4 Tab) */}
           <aside
-            aria-label="Lacak pesanan cepat"
-            className="rounded-xl border border-hairline bg-card p-6 lg:col-span-5"
+            aria-label="Etalase Studio Interaktif"
+            className="overflow-hidden rounded-xl border border-hairline bg-card lg:col-span-6"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-xl font-semibold text-ink">
-                Lacak Pesanan
-              </h2>
-              <span className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium text-muted">
-                NOTA &amp; SLA
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3 sm:px-5">
+              <span className="font-display text-sm font-bold text-ink">
+                Etalase Karya Studio
+              </span>
+              <span className="font-mono text-xs text-muted">
+                CONTOH PRATINJAU PRODUK
               </span>
             </div>
 
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              Sudah memesan? Masukkan Kode Order untuk memeriksa status pengerjaan, sisa waktu SLA, dan nota digital.
-            </p>
+            <div
+              role="tablist"
+              aria-label="Pilih contoh karya studio"
+              className="grid grid-cols-2 border-b border-hairline bg-card sm:grid-cols-4"
+            >
+              {SHOWCASE_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = tab.id === activeShowcaseId;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveShowcaseId(tab.id)}
+                    className={`inline-flex items-center justify-center gap-1.5 border-b-2 px-2.5 py-2.5 text-xs font-semibold transition-colors duration-150 ${
+                      isActive
+                        ? 'border-pine bg-paper text-pine'
+                        : 'border-transparent text-muted hover:text-ink'
+                    }`}
+                  >
+                    <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <span className="whitespace-nowrap">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-            <form onSubmit={handleTrackSubmit} className="mt-5" noValidate>
-              <label
-                htmlFor="hero-order-code"
-                className="block font-mono text-xs font-medium uppercase tracking-wide text-muted"
-              >
-                Kode Order
-              </label>
+            <div
+              role="tabpanel"
+              className="studio-dot-grid flex min-h-[224px] items-center justify-center p-4 sm:p-5"
+            >
+              <ShowcaseCanvas activeTabId={activeShowcaseId} />
+            </div>
 
-              <div className="mt-2 flex flex-col gap-2.5 sm:flex-row">
-                <input
-                  id="hero-order-code"
-                  type="text"
-                  value={orderCode}
-                  onChange={(e) => {
-                    setOrderCode(e.target.value);
-                    if (errorMsg) setErrorMsg('');
-                  }}
-                  placeholder="RHT-2026-001"
-                  autoComplete="off"
-                  className={`min-w-0 flex-1 rounded-lg border bg-paper px-3.5 py-2.5 font-mono text-sm text-ink placeholder:text-muted focus:border-pine focus:outline-none ${
-                    errorMsg ? 'border-terracotta' : 'border-hairline'
-                  }`}
-                />
-                <button
-                  type="submit"
-                  className="inline-flex shrink-0 items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-card transition-colors duration-150 hover:bg-pine-hover"
+            {showcaseItem && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-card px-4 py-3 sm:px-5">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono font-medium text-muted">
+                    {showcaseItem.sku}
+                  </span>
+                  <span className="font-mono font-semibold text-ink">
+                    Mulai {formatIDR(showcaseItem.price)}
+                  </span>
+                  <span className="font-mono text-muted">
+                    · SLA {showcaseItem.slaHours} JAM
+                  </span>
+                </div>
+
+                <Link
+                  to={`/checkout?sku=${encodeURIComponent(showcaseItem.sku)}`}
+                  className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-pine no-underline hover:underline"
                 >
-                  Lacak
-                </button>
+                  <span>Pesan SKU ini</span>
+                  <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+                </Link>
               </div>
-
-              {errorMsg ? (
-                <p role="alert" className="mt-2 text-xs font-medium text-terracotta">
-                  {errorMsg}
-                </p>
-              ) : (
-                <p className="mt-2 text-xs text-muted">
-                  Format kode dimulai dengan <span className="font-mono text-ink">RHT-</span> sesuai nota pemesanan.
-                </p>
-              )}
-            </form>
+            )}
           </aside>
         </div>
+
+        {/* Bar Horizontal Ramping: Lacak Pesanan Cepat */}
+        <form
+          onSubmit={handleTrackSubmit}
+          noValidate
+          className="mt-9 border-t border-hairline pt-5"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <label
+              htmlFor="hero-order-code"
+              className="inline-flex items-center gap-2 text-sm font-medium text-ink"
+            >
+              <Search
+                size={15}
+                strokeWidth={1.5}
+                className="shrink-0 text-pine"
+                aria-hidden="true"
+              />
+              <span>Sudah memesan? Lacak progres &amp; nota digital:</span>
+            </label>
+
+            <div className="flex w-full gap-2 sm:w-auto sm:min-w-[340px]">
+              <input
+                id="hero-order-code"
+                type="text"
+                value={orderCode}
+                onChange={(event) => {
+                  setOrderCode(event.target.value);
+                  if (errorMsg) setErrorMsg('');
+                }}
+                placeholder="Masukkan Kode Order (RHT-...)"
+                autoComplete="off"
+                className={`min-w-0 flex-1 rounded-lg border bg-card px-3.5 py-2 font-mono text-xs text-ink placeholder:text-muted focus:border-pine focus:outline-none sm:text-sm ${
+                  errorMsg ? 'border-terracotta' : 'border-hairline'
+                }`}
+              />
+              <button
+                type="submit"
+                className="inline-flex shrink-0 items-center justify-center rounded-lg bg-pine px-4 py-2 text-sm font-semibold text-card transition-colors duration-150 hover:bg-pine-hover"
+              >
+                Lacak
+              </button>
+            </div>
+          </div>
+
+          {errorMsg && (
+            <p role="alert" className="mt-2 text-xs font-medium text-terracotta sm:text-right">
+              {errorMsg}
+            </p>
+          )}
+        </form>
       </div>
     </section>
   );
@@ -2694,7 +3231,6 @@ import { BRAND_META } from '../data/catalog.js';
 const NAV_LINKS = [
   { to: '/', label: 'Katalog' },
   { to: '/tracker', label: 'Lacak Pesanan' },
-  { to: '/admin', label: 'Admin' },
 ];
 
 export default function Navbar() {
@@ -3501,14 +4037,16 @@ export default function PaymentProofUploader({
 
 ===== FILE: src\components\ServiceCard.jsx =====
 import { Link } from 'react-router-dom';
+import { Eye, SlidersHorizontal } from 'lucide-react';
 import { BRAND_META, formatIDR } from '../data/catalog.js';
+import SkuMiniPreview from './SkuMiniPreview.jsx';
 
 function getSecondaryActionConfig(item) {
   if (item.category === 'akademik') {
     return {
       mode: 'before-after',
       previewSku: item.sku,
-      label: 'Lihat Sampel Before-After',
+      label: 'Before-After',
     };
   }
   if (item.category === 'web-interaktif') {
@@ -3519,12 +4057,11 @@ function getSecondaryActionConfig(item) {
     };
   }
 
-  // Bundling mapping sesuai kesepakatan
   if (item.sku === 'BND-01') {
     return {
       mode: 'before-after',
       previewSku: 'AKD-PPT-02',
-      label: 'Lihat Sampel Before-After',
+      label: 'Before-After',
     };
   }
   if (item.sku === 'BND-02') {
@@ -3547,6 +4084,7 @@ export default function ServiceCard({
   onOpenLivePreview,
 }) {
   const secondaryAction = getSecondaryActionConfig(item);
+  const isBundle = item.type === 'bundle';
 
   function handleSecondaryClick() {
     if (secondaryAction.mode === 'before-after') {
@@ -3557,79 +4095,68 @@ export default function ServiceCard({
   }
 
   return (
-    <article className="flex flex-col justify-between rounded-xl border border-hairline bg-card p-5 transition-colors duration-150 hover:border-pine sm:p-6">
+    <article className="flex flex-col justify-between overflow-hidden rounded-xl border border-hairline bg-card transition-colors duration-150 hover:border-pine">
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium text-muted">
-            {item.sku}
-          </span>
+        <SkuMiniPreview sku={item.sku} />
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-xs font-medium text-muted">
-              SLA {item.slaHours} JAM
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium text-muted">
+              {item.sku}
             </span>
-            {item.isBestSeller && (
-              <span className="rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
-                BEST SELLER
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-xs font-medium text-muted">
+                SLA {item.slaHours} JAM
               </span>
-            )}
-            {item.type === 'bundle' && item.savings > 0 && (
-              <span className="rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
-                HEMAT {formatIDR(item.savings)}
-              </span>
-            )}
+              {item.isBestSeller && (
+                <span className="rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
+                  BEST SELLER
+                </span>
+              )}
+              {isBundle && item.savings > 0 && (
+                <span className="rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
+                  HEMAT {formatIDR(item.savings)}
+                </span>
+              )}
+            </div>
           </div>
+
+          <h3 className="mt-4 font-display text-xl font-semibold leading-snug text-ink">
+            {item.name}
+          </h3>
+
+          {item.compositionLabel && (
+            <p className="mt-1 font-mono text-xs text-muted">
+              Isi paket: {item.compositionLabel}
+            </p>
+          )}
+
+          <ul className="mt-4 space-y-1.5 text-sm text-muted">
+            {item.specs.map((spec) => (
+              <li key={spec} className="flex items-start gap-2">
+                <span
+                  aria-hidden="true"
+                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-pine"
+                />
+                <span>{spec}</span>
+              </li>
+            ))}
+          </ul>
+
+          {item.hasWatermark && (
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Paket dasar menyertakan watermark kecil{' '}
+              <span className="font-mono text-ink">
+                &ldquo;{BRAND_META.defaultWatermarkText}&rdquo;
+              </span>{' '}
+              (bisa dihapus via <span className="font-mono text-ink">ADD-WM</span>).
+            </p>
+          )}
         </div>
-
-        <h3 className="mt-4 font-display text-xl font-semibold leading-snug text-ink">
-          {item.name}
-        </h3>
-
-        {item.compositionLabel && (
-          <p className="mt-1 font-mono text-xs text-muted">
-            Isi paket: {item.compositionLabel}
-          </p>
-        )}
-
-        <ul className="mt-4 space-y-1.5 text-sm text-muted">
-          {item.specs.map((spec) => (
-            <li key={spec} className="flex items-start gap-2">
-              <span
-                aria-hidden="true"
-                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-pine"
-              />
-              <span>{spec}</span>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-          <span>
-            Kuota revisi:{' '}
-            <strong className="font-mono font-medium text-ink">
-              {item.revisions}x
-            </strong>
-          </span>
-          <span>
-            Output:{' '}
-            <strong className="font-medium text-ink">
-              {item.deliverables.join(', ')}
-            </strong>
-          </span>
-        </div>
-
-        {item.hasWatermark && (
-          <p className="mt-3 text-xs leading-relaxed text-muted">
-            Paket dasar menyertakan watermark kecil{' '}
-            <span className="font-mono text-ink">
-              &ldquo;{BRAND_META.defaultWatermarkText}&rdquo;
-            </span>{' '}
-            (dapat dihapus dengan <span className="font-mono text-ink">ADD-WM</span>).
-          </p>
-        )}
       </div>
 
-      <div className="mt-5 border-t border-hairline pt-4">
+      <div className="border-t border-hairline px-5 py-4 sm:px-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <span className="block text-xs text-muted">Harga dasar</span>
@@ -3649,19 +4176,28 @@ export default function ServiceCard({
           </span>
         </div>
 
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <div
+          className={`mt-4 flex gap-2 ${
+            isBundle ? 'flex-col' : 'flex-col sm:flex-row'
+          }`}
+        >
           <Link
             to={`/checkout?sku=${encodeURIComponent(item.sku)}`}
-            className="inline-flex flex-1 items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-center text-sm font-semibold text-card no-underline transition-colors duration-150 hover:bg-pine-hover"
+            className="inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-pine px-4 py-2.5 text-center text-sm font-semibold text-card no-underline transition-colors duration-150 hover:bg-pine-hover"
           >
-            Pilih &amp; Kustomisasi
+            Pilih Paket
           </Link>
           <button
             type="button"
             onClick={handleSecondaryClick}
-            className="inline-flex flex-1 items-center justify-center rounded-lg border border-hairline bg-card px-4 py-2.5 text-center text-sm font-semibold text-ink transition-colors duration-150 hover:border-ink"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-card px-4 py-2.5 text-center text-sm font-semibold text-ink transition-colors duration-150 hover:border-ink"
           >
-            {secondaryAction.label}
+            {secondaryAction.mode === 'before-after' ? (
+              <SlidersHorizontal size={15} strokeWidth={1.5} aria-hidden="true" />
+            ) : (
+              <Eye size={15} strokeWidth={1.5} aria-hidden="true" />
+            )}
+            <span>{secondaryAction.label}</span>
           </button>
         </div>
       </div>
@@ -3670,31 +4206,195 @@ export default function ServiceCard({
 }
 
 
+===== FILE: src\components\SkuMiniPreview.jsx =====
+/**
+ * Strip ilustrasi skematis vektor ringan (~88px) khas masing-masing SKU REHAT.
+ * Menggunakan palet murni DESIGN.md tanpa kotak ikon persegi dan tanpa nested card.
+ */
+
+export default function SkuMiniPreview({ sku }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex h-[88px] w-full items-center justify-center border-b border-hairline bg-paper-deep px-5"
+    >
+      {sku === 'AKD-DOC-01' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="20" y="6" width="132" height="52" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="30" y1="16" x2="86" y2="16" stroke="#1B5E4A" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="30" y1="25" x2="140" y2="25" stroke="#E2DDD2" strokeWidth="2" />
+          <line x1="30" y1="33" x2="134" y2="33" stroke="#E2DDD2" strokeWidth="2" />
+          <line x1="30" y1="41" x2="112" y2="41" stroke="#E2DDD2" strokeWidth="2" />
+          <line x1="128" y1="50" x2="142" y2="50" stroke="#5C5850" strokeWidth="1.5" />
+          <rect x="164" y="6" width="76" height="52" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="174" y1="17" x2="212" y2="17" stroke="#1B5E4A" strokeWidth="2" />
+          <line x1="174" y1="27" x2="228" y2="27" stroke="#E2DDD2" strokeWidth="1.5" strokeDasharray="3 3" />
+          <line x1="174" y1="36" x2="228" y2="36" stroke="#E2DDD2" strokeWidth="1.5" strokeDasharray="3 3" />
+          <line x1="174" y1="45" x2="228" y2="45" stroke="#E2DDD2" strokeWidth="1.5" strokeDasharray="3 3" />
+        </svg>
+      )}
+
+      {sku === 'AKD-PPT-01' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="44" y="6" width="172" height="52" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="56" y1="16" x2="116" y2="16" stroke="#1C1B18" strokeWidth="2.5" strokeLinecap="round" />
+          <rect x="56" y="25" width="44" height="24" rx="3" fill="#F6F4EE" stroke="#E2DDD2" strokeWidth="1" />
+          <rect x="108" y="25" width="44" height="24" rx="3" fill="#F6F4EE" stroke="#1B5E4A" strokeWidth="1.25" />
+          <rect x="160" y="25" width="44" height="24" rx="3" fill="#F6F4EE" stroke="#E2DDD2" strokeWidth="1" />
+          <line x1="63" y1="33" x2="77" y2="33" stroke="#1B5E4A" strokeWidth="2" />
+          <line x1="115" y1="33" x2="129" y2="33" stroke="#1B5E4A" strokeWidth="2" />
+          <line x1="167" y1="33" x2="181" y2="33" stroke="#1B5E4A" strokeWidth="2" />
+        </svg>
+      )}
+
+      {sku === 'AKD-PPT-02' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="44" y="6" width="172" height="52" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <path d="M44 10C44 7.79 45.79 6 48 6H108V58H48C45.79 58 44 56.21 44 54V10Z" fill="#1B5E4A" />
+          <line x1="54" y1="22" x2="94" y2="22" stroke="#FCFBF7" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="54" y1="31" x2="84" y2="31" stroke="#FCFBF7" strokeOpacity="0.6" strokeWidth="2" />
+          <line x1="120" y1="18" x2="196" y2="18" stroke="#1C1B18" strokeWidth="2" />
+          <line x1="120" y1="27" x2="182" y2="27" stroke="#E2DDD2" strokeWidth="2" />
+          <rect x="120" y="39" width="24" height="6" rx="1.5" fill="#1B5E4A" />
+          <rect x="148" y="39" width="24" height="6" rx="1.5" fill="#1B5E4A" />
+          <rect x="176" y="39" width="24" height="6" rx="1.5" fill="#C85A32" />
+        </svg>
+      )}
+
+      {sku === 'AKD-CV-01' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="74" y="5" width="112" height="54" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="84" y1="14" x2="132" y2="14" stroke="#1C1B18" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="84" y1="20" x2="176" y2="20" stroke="#1C1B18" strokeWidth="1" />
+          <line x1="84" y1="28" x2="112" y2="28" stroke="#1B5E4A" strokeWidth="2" />
+          <line x1="154" y1="28" x2="176" y2="28" stroke="#5C5850" strokeWidth="1.5" />
+          <line x1="84" y1="35" x2="164" y2="35" stroke="#E2DDD2" strokeWidth="1.75" />
+          <line x1="84" y1="41" x2="152" y2="41" stroke="#E2DDD2" strokeWidth="1.75" />
+          <line x1="84" y1="49" x2="118" y2="49" stroke="#1B5E4A" strokeWidth="2" />
+          <line x1="154" y1="49" x2="176" y2="49" stroke="#5C5850" strokeWidth="1.5" />
+        </svg>
+      )}
+
+      {sku === 'WEB-CRD-01' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="52" y="8" width="108" height="48" rx="5" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <path d="M53 12L106 36L159 12" stroke="#1B5E4A" strokeWidth="1.5" />
+          <circle cx="106" cy="36" r="6" fill="#F7EAE4" stroke="#C85A32" strokeWidth="1.5" />
+          <line x1="176" y1="36" x2="176" y2="28" stroke="#1B5E4A" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="184" y1="42" x2="184" y2="22" stroke="#1B5E4A" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="192" y1="38" x2="192" y2="26" stroke="#C85A32" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="200" y1="44" x2="200" y2="20" stroke="#1B5E4A" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="208" y1="35" x2="208" y2="29" stroke="#5C5850" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      )}
+
+      {sku === 'WEB-RCP-01' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="54" y="6" width="152" height="52" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="80" y1="14" x2="80" y2="50" stroke="#E2DDD2" strokeWidth="1.5" />
+          <circle cx="80" cy="18" r="3.5" fill="#1B5E4A" />
+          <circle cx="80" cy="32" r="3.5" fill="#C85A32" />
+          <circle cx="80" cy="46" r="3.5" fill="#1B5E4A" />
+          <line x1="92" y1="18" x2="168" y2="18" stroke="#1C1B18" strokeWidth="2" strokeLinecap="round" />
+          <line x1="92" y1="32" x2="186" y2="32" stroke="#5C5850" strokeWidth="2" strokeLinecap="round" />
+          <line x1="92" y1="46" x2="154" y2="46" stroke="#E2DDD2" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      )}
+
+      {sku === 'WEB-INV-01' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="38" y="6" width="184" height="52" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <rect x="50" y="16" width="28" height="22" rx="3" fill="#F6F4EE" stroke="#E2DDD2" strokeWidth="1.25" />
+          <rect x="84" y="16" width="28" height="22" rx="3" fill="#F6F4EE" stroke="#E2DDD2" strokeWidth="1.25" />
+          <rect x="118" y="16" width="28" height="22" rx="3" fill="#F6F4EE" stroke="#E2DDD2" strokeWidth="1.25" />
+          <rect x="152" y="16" width="28" height="22" rx="3" fill="#F6F4EE" stroke="#E2DDD2" strokeWidth="1.25" />
+          <circle cx="200" cy="24" r="5" stroke="#1B5E4A" strokeWidth="1.75" />
+          <path d="M200 29V37" stroke="#1B5E4A" strokeWidth="1.75" strokeLinecap="round" />
+          <line x1="50" y1="47" x2="146" y2="47" stroke="#1B5E4A" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      )}
+
+      {sku === 'WEB-PRT-01' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="64" y="6" width="132" height="52" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="76" y1="16" x2="124" y2="16" stroke="#1C1B18" strokeWidth="2.5" strokeLinecap="round" />
+          <rect x="152" y="12" width="32" height="9" rx="2" fill="#1B5E4A" />
+          <line x1="76" y1="28" x2="184" y2="28" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="76" y1="37" x2="184" y2="37" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="76" y1="46" x2="184" y2="46" stroke="#E2DDD2" strokeWidth="1.5" />
+        </svg>
+      )}
+
+      {sku === 'BND-01' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="28" y="8" width="84" height="48" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="38" y1="18" x2="78" y2="18" stroke="#1B5E4A" strokeWidth="2" />
+          <line x1="38" y1="27" x2="100" y2="27" stroke="#E2DDD2" strokeWidth="2" />
+          <line x1="38" y1="36" x2="94" y2="36" stroke="#E2DDD2" strokeWidth="2" />
+          <path d="M124 32H136M130 26V38" stroke="#C85A32" strokeWidth="2" strokeLinecap="round" />
+          <rect x="148" y="8" width="84" height="48" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <path d="M148 12C148 9.79 149.79 8 152 8H182V56H152C149.79 56 148 54.21 148 52V12Z" fill="#1B5E4A" />
+          <rect x="190" y="34" width="32" height="5" rx="1.5" fill="#C85A32" />
+        </svg>
+      )}
+
+      {sku === 'BND-02' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="36" y="7" width="76" height="50" rx="4" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <line x1="46" y1="16" x2="80" y2="16" stroke="#1C1B18" strokeWidth="2.5" />
+          <line x1="46" y1="25" x2="102" y2="25" stroke="#E2DDD2" strokeWidth="1.75" />
+          <line x1="46" y1="34" x2="96" y2="34" stroke="#E2DDD2" strokeWidth="1.75" />
+          <path d="M124 32H136M130 26V38" stroke="#C85A32" strokeWidth="2" strokeLinecap="round" />
+          <rect x="148" y="7" width="76" height="50" rx="4" fill="#FCFBF7" stroke="#1B5E4A" strokeWidth="1.5" />
+          <rect x="158" y="15" width="26" height="7" rx="2" fill="#1B5E4A" />
+          <line x1="158" y1="30" x2="214" y2="30" stroke="#E2DDD2" strokeWidth="1.75" />
+          <line x1="158" y1="39" x2="214" y2="39" stroke="#E2DDD2" strokeWidth="1.75" />
+        </svg>
+      )}
+
+      {sku === 'BND-03' && (
+        <svg viewBox="0 0 260 64" className="h-14 w-auto max-w-full" fill="none">
+          <rect x="34" y="10" width="84" height="44" rx="5" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <path d="M35 14L76 34L117 14" stroke="#1B5E4A" strokeWidth="1.5" />
+          <circle cx="76" cy="34" r="5" fill="#F7EAE4" stroke="#C85A32" strokeWidth="1.5" />
+          <path d="M126 32H134M130 28V36" stroke="#C85A32" strokeWidth="1.75" strokeLinecap="round" />
+          <rect x="142" y="10" width="84" height="44" rx="5" fill="#FCFBF7" stroke="#E2DDD2" strokeWidth="1.5" />
+          <path d="M143 14L184 34L225 14" stroke="#1B5E4A" strokeWidth="1.5" />
+          <circle cx="184" cy="34" r="5" fill="#F7EAE4" stroke="#C85A32" strokeWidth="1.5" />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+
 ===== FILE: src\components\WorkflowAndEthics.jsx =====
+import { ShieldCheck } from 'lucide-react';
+
 const ORDER_STEPS = [
   {
-    step: '1',
+    step: '01',
     title: 'Pilih Paket',
     detail:
       'Tentukan SKU layanan atau paket bundling sesuai jumlah halaman, slide, atau jenis halaman web serta estimasi SLA.',
   },
   {
-    step: '2',
+    step: '02',
     title: 'Centang Add-On',
     detail:
       'Tambahkan opsi kontekstual di checkout bila perlu: Express 3–6 jam, file mentah editable, atau hapus watermark.',
   },
   {
-    step: '3',
+    step: '03',
     title: 'Transfer & Lacak',
     detail:
-      'Kirim materi mentah beserta konfirmasi pembayaran, lalu pantau progres pengerjaan memakai Kode Order RHT-.',
+      'Kirim materi mentah beserta bukti bayar, lalu pantau progres 5 tahap pengerjaan memakai Kode Order RHT-.',
   },
   {
-    step: '4',
+    step: '04',
     title: 'Terima Hasil & Nota',
     detail:
-      'Unduh dokumen siap kirim atau tautan /p/:slug bersama nota digital dan kuota revisi sesuai paket.',
+      'Unduh dokumen jadi atau tautan /p/:slug bersama nota digital resmi dan kuota revisi sesuai paket.',
   },
 ];
 
@@ -3711,14 +4411,12 @@ export default function WorkflowAndEthics() {
           </p>
         </div>
 
-        <ol className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 1 Panel Ledger Studio Horizontal Terpadu (4 Kolom Dipisah Garis Tipis) */}
+        <ol className="mt-8 grid grid-cols-1 divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-card lg:grid-cols-4 lg:divide-x lg:divide-y-0">
           {ORDER_STEPS.map((item) => (
-            <li
-              key={item.step}
-              className="rounded-xl border border-hairline bg-card p-5"
-            >
-              <span className="inline-block rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-semibold text-pine">
-                LANGKAH {item.step}
+            <li key={item.step} className="p-5 sm:p-6">
+              <span className="block font-mono text-2xl font-bold tracking-tight text-pine">
+                {item.step}
               </span>
               <h3 className="mt-3 font-display text-lg font-semibold text-ink">
                 {item.title}
@@ -3730,26 +4428,28 @@ export default function WorkflowAndEthics() {
           ))}
         </ol>
 
-        <div className="mt-8 rounded-xl border border-hairline bg-card p-6">
+        {/* Pita Kontras Hijau Pinus Solid — Etika & Privasi */}
+        <div className="mt-8 rounded-xl bg-pine p-6 text-card sm:p-8">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-12 md:items-start">
             <div className="md:col-span-4">
-              <span className="inline-block rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
+              <span className="inline-flex items-center gap-1.5 rounded bg-card/15 px-2.5 py-1 font-mono text-xs font-semibold text-card">
+                <ShieldCheck size={14} strokeWidth={1.5} aria-hidden="true" />
                 ETIKA &amp; PRIVASI
               </span>
-              <h3 className="mt-2.5 font-display text-xl font-semibold text-ink">
+              <h3 className="mt-3 font-display text-xl font-bold text-card sm:text-2xl">
                 Rekayasa Tampilan, Bukan Jasa Joki
               </h3>
             </div>
 
-            <div className="space-y-3 text-sm leading-relaxed text-muted md:col-span-8 md:border-l md:border-hairline md:pl-6">
+            <div className="space-y-3 border-t border-card/20 pt-5 text-sm leading-relaxed text-card/90 md:col-span-8 md:border-t-0 md:border-l md:pt-0 md:pl-7">
               <p className="m-0">
-                <strong className="font-semibold text-ink">
+                <strong className="font-semibold text-card">
                   Khusus formatting &amp; rekayasa halaman:
                 </strong>{' '}
                 REHAT hanya menata ulang tata letak, tipografi, struktur slide, CV, dan halaman web berdasarkan materi mentah yang disiapkan klien. Kami tidak menerima pengerjaan isi tugas akademik, skripsi, atau penulisan karya ilmiah atas nama klien.
               </p>
               <p className="m-0">
-                <strong className="font-semibold text-ink">
+                <strong className="font-semibold text-card">
                   Kerahasiaan berkas &amp; data:
                 </strong>{' '}
                 Seluruh dokumen, foto, dan data pribadi klien hanya digunakan untuk menyelesaikan pesanan dan tidak dipublikasikan sebagai portofolio tanpa persetujuan tertulis.
@@ -7894,7 +8594,7 @@ import { buildWhatsAppSupportUrl } from '../data/paymentConfig.js';
 import {
   ORDER_STATUSES,
   getOrderByCode,
-  listOrders,
+  listMyDeviceOrders,
 } from '../services/orderStore.js';
 import OrderProgressStepper from '../components/OrderProgressStepper.jsx';
 import PaymentProofUploader from '../components/PaymentProofUploader.jsx';
@@ -7919,11 +8619,11 @@ export default function TrackerPage() {
     setIsLoading(true);
 
     Promise.all([
-      listOrders(),
+      listMyDeviceOrders(),
       queryCode ? getOrderByCode(queryCode) : Promise.resolve(null),
-    ]).then(([allOrders, matchedOrder]) => {
+    ]).then(([deviceOrders, matchedOrder]) => {
       if (!active) return;
-      setLocalOrders(allOrders);
+      setLocalOrders(deviceOrders);
       setOrder(matchedOrder);
       setIsLoading(false);
     });
@@ -8389,6 +9089,7 @@ export default function WebProjectPage() {
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient.js';
 
 const STORAGE_KEY = 'rehat_orders_v1';
+const DEVICE_ORDER_CODES_KEY = 'rehat_device_order_codes_v1';
 
 export const ORDER_STATUSES = {
   menunggu_pembayaran: {
@@ -8556,6 +9257,35 @@ function writeRawOrders(orders) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
 }
 
+export function readDeviceOrderCodes() {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return [];
+  }
+  try {
+    const raw = window.localStorage.getItem(DEVICE_ORDER_CODES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return [
+      ...new Set(
+        parsed.map((code) => String(code || '').trim().toUpperCase()).filter(Boolean),
+      ),
+    ];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberDeviceOrderCode(orderCode) {
+  const normalized = String(orderCode || '').trim().toUpperCase();
+  if (!normalized || typeof window === 'undefined' || !window.localStorage) {
+    return;
+  }
+  const existing = readDeviceOrderCodes();
+  const next = [normalized, ...existing.filter((code) => code !== normalized)];
+  window.localStorage.setItem(DEVICE_ORDER_CODES_KEY, JSON.stringify(next));
+}
+
 function formatDateSegment(date = new Date()) {
   const yy = String(date.getFullYear()).slice(-2);
   const mm = String(date.getMonth() + 1).padStart(2, '0');
@@ -8601,6 +9331,38 @@ export async function listOrders() {
 
   const orders = readRawOrders();
   return [...orders].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+}
+
+/**
+ * Mengambil hanya riwayat pesanan yang pernah dibuat dari perangkat ini
+ * (berdasarkan daftar kode di `rehat_device_order_codes_v1`), menjaga privasi
+ * pembeli agar tidak melihat pesanan pelanggan lain di mode Supabase maupun lokal.
+ */
+export async function listMyDeviceOrders() {
+  const deviceCodes = readDeviceOrderCodes();
+  if (deviceCodes.length === 0) {
+    return [];
+  }
+
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .in('order_code', deviceCodes)
+      .order('created_at', { ascending: false });
+    if (error) {
+      throw new Error(`Gagal memuat riwayat pesanan perangkat: ${error.message}`);
+    }
+    return (data || []).map(dbRowToOrder).filter(Boolean);
+  }
+
+  const allowedSet = new Set(deviceCodes);
+  const orders = readRawOrders().filter((order) =>
+    allowedSet.has(String(order.orderCode).toUpperCase()),
+  );
+  return orders.sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 }
@@ -8712,7 +9474,9 @@ export async function createOrder({
         .single();
 
       if (!error && data) {
-        return dbRowToOrder(data);
+        const created = dbRowToOrder(data);
+        rememberDeviceOrderCode(created.orderCode);
+        return created;
       }
 
       if (error?.code === '23505') {
@@ -8735,6 +9499,7 @@ export async function createOrder({
 
   orders.unshift(newOrder);
   writeRawOrders(orders);
+  rememberDeviceOrderCode(newOrder.orderCode);
   return newOrder;
 }
 

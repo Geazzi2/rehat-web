@@ -446,8 +446,8 @@ export default function BeforeAfterModal({ previewSku, sourceItem, onClose }) {
 
           {/* Interactive Comparison Stage */}
           <div className="relative mt-3 min-h-[340px] select-none overflow-hidden rounded-lg border border-hairline bg-paper sm:min-h-[350px]">
-            {/* AFTER layer (base, determines exact container height) */}
-            <div className="min-h-[340px] sm:min-h-[350px]">
+            {/* AFTER layer (base, grid stretches full height flush with BEFORE layer) */}
+            <div className="grid min-h-[340px] sm:min-h-[350px]">
               <AfterMockup sku={skuKey} />
             </div>
 

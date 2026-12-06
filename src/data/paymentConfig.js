@@ -83,13 +83,87 @@ export const ADMIN_ACCESS_CONFIG = {
   },
 };
 
-export function buildWhatsAppClientUrl(order) {
+export function buildWhatsAppInquiryUrl() {
+  const message =
+    'Halo Admin REHAT, saya ingin bertanya tentang pilihan paket dan ketersediaan slot pengerjaan hari ini.';
+  return `https://wa.me/${PAYMENT_CONFIG.adminWhatsApp.number}?text=${encodeURIComponent(
+    message,
+  )}`;
+}
+
+function resolveAppOrigin(originOverride = '') {
+  if (originOverride) return String(originOverride).replace(/\/+$/, '');
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin;
+  }
+  return '';
+}
+
+export function buildWhatsAppClientUrl(order, originOverride = '') {
   if (!order?.customerWa) return '';
   const digits = String(order.customerWa).replace(/[^0-9]/g, '');
   if (!digits) return '';
   const normalized = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
-  const message = `Halo ${order.customerName}, ini tim REHAT terkait pesanan ${order.orderCode} (${order.sku} — ${order.itemName}).`;
-  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
+
+  const origin = resolveAppOrigin(originOverride);
+  const trackerPath = `/tracker?code=${encodeURIComponent(order.orderCode)}`;
+  const trackerUrl = origin ? `${origin}${trackerPath}` : trackerPath;
+  const webPath = order.webSlug ? `/p/${order.webSlug}` : '';
+  const webUrl = webPath ? (origin ? `${origin}${webPath}` : webPath) : '';
+
+  const customerName = order.customerName || 'Kak';
+  const pkgLabel = `${order.sku} — ${order.itemName}`;
+  let lines = [];
+
+  switch (order.status) {
+    case 'menunggu_pembayaran':
+      lines = [
+        `Halo ${customerName}, pengingat singkat dari tim REHAT untuk pesanan ${order.orderCode} (${pkgLabel}).`,
+        `Total tagihan: ${formatIDR(order.totalPrice)}.`,
+        `Jika sudah transfer ke DANA/ShopeePay, silakan unggah bukti bayar di halaman pelacakan berikut agar segera kami proses:`,
+        trackerUrl,
+      ];
+      break;
+    case 'menunggu_verifikasi':
+      lines = [
+        `Halo ${customerName}, bukti transfer untuk pesanan ${order.orderCode} (${pkgLabel}) sudah kami terima.`,
+        `Tim studio REHAT sedang melakukan pengecekan pembayaran dan akan segera mengabari begitu pengerjaan dimulai.`,
+        `Pantau status pesanan: ${trackerUrl}`,
+      ];
+      break;
+    case 'diproses':
+      lines = [
+        `Halo ${customerName}, pembayaran pesanan ${order.orderCode} (${pkgLabel}) sudah terverifikasi.`,
+        `Pesanan Anda kini sedang dikerjakan oleh tim REHAT sesuai estimasi SLA ${order.finalSlaHours} jam.`,
+        `Pantau progres pengerjaan: ${trackerUrl}`,
+      ];
+      break;
+    case 'preview_revisi':
+      lines = [
+        `Halo ${customerName}, hasil pratinjau untuk pesanan ${order.orderCode} (${pkgLabel}) sudah siap ditinjau.`,
+        ...(order.deliverableUrl ? [`Tautan berkas pratinjau: ${order.deliverableUrl}`] : []),
+        ...(webUrl ? [`Pratinjau halaman web: ${webUrl}`] : []),
+        `Silakan cek melalui Digital Handover Hub di: ${trackerUrl}`,
+        `Kabari kami bila ada penyesuaian sesuai kuota revisi paket Anda.`,
+      ];
+      break;
+    case 'selesai':
+      lines = [
+        `Halo ${customerName}, terima kasih sudah mempercayakan pengerjaan ${order.orderCode} (${pkgLabel}) kepada REHAT.`,
+        ...(order.deliverableUrl ? [`Tautan hasil akhir: ${order.deliverableUrl}`] : []),
+        ...(webUrl ? [`Tautan halaman web aktif: ${webUrl}`] : []),
+        `Nota Digital resmi dan serah terima dapat diakses kapan saja di:`,
+        trackerUrl,
+      ];
+      break;
+    default:
+      lines = [
+        `Halo ${customerName}, ini tim REHAT terkait pesanan ${order.orderCode} (${pkgLabel}).`,
+        `Pantau detail pesanan: ${trackerUrl}`,
+      ];
+  }
+
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 export function buildWhatsAppRenewalUrl(project) {

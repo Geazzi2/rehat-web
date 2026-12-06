@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { BRAND_META, formatIDR } from '../data/catalog.js';
+import { formatEstimatedCompletionWib } from '../utils/slaTime.js';
 
 function QuoteBreakdown({ quote }) {
   const { baseItem, activeAddOns } = quote;
+  const projectedWib = formatEstimatedCompletionWib(quote.slaHours);
 
   return (
     <div className="space-y-4">
@@ -52,11 +54,11 @@ function QuoteBreakdown({ quote }) {
       </div>
 
       <dl className="space-y-2 border-t border-hairline pt-3 text-xs">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-start justify-between gap-2">
           <dt className="text-muted">Estimasi Selesai</dt>
-          <dd className="m-0">
+          <dd className="m-0 text-right">
             <span
-              className={`rounded px-2 py-0.5 font-mono font-semibold ${
+              className={`inline-block rounded px-2 py-0.5 font-mono font-semibold ${
                 quote.isExpress
                   ? 'bg-terracotta-soft text-terracotta'
                   : 'bg-paper text-ink'
@@ -64,6 +66,11 @@ function QuoteBreakdown({ quote }) {
             >
               {quote.slaHours} JAM{quote.isExpress ? ' · EXPRESS' : ''}
             </span>
+            {projectedWib && (
+              <span className="mt-1 block font-mono text-xs text-muted">
+                {projectedWib}
+              </span>
+            )}
           </dd>
         </div>
 

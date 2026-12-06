@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import HeroSection from '../components/HeroSection.jsx';
 import CatalogSection from '../components/CatalogSection.jsx';
 import WorkflowAndEthics from '../components/WorkflowAndEthics.jsx';
+import FaqSection from '../components/FaqSection.jsx';
 import BeforeAfterModal from '../components/BeforeAfterModal.jsx';
 import LivePreviewModal from '../components/LivePreviewModal.jsx';
 
@@ -45,6 +46,8 @@ export default function HomePage() {
       />
 
       <WorkflowAndEthics />
+
+      <FaqSection />
 
       {beforeAfterState && (
         <BeforeAfterModal

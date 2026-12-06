@@ -1,4 +1,5 @@
 import { ORDER_STATUS_STEPS } from '../services/orderStore.js';
+import { formatEstimatedCompletionWib } from '../utils/slaTime.js';
 
 export default function OrderProgressStepper({ order }) {
   const activeIndex = Math.max(
@@ -6,6 +7,10 @@ export default function OrderProgressStepper({ order }) {
     ORDER_STATUS_STEPS.findIndex((step) => step.key === order.status),
   );
   const isExpress = Boolean(order.isExpress);
+  const projectedWib =
+    order.status !== 'selesai'
+      ? formatEstimatedCompletionWib(order.finalSlaHours, order.createdAt)
+      : '';
 
   const activeBadgeClass = isExpress
     ? 'bg-terracotta text-card border-terracotta'
@@ -28,6 +33,14 @@ export default function OrderProgressStepper({ order }) {
             <strong className={`font-semibold ${activeTextClass}`}>
               {ORDER_STATUS_STEPS[activeIndex]?.label}
             </strong>
+            {projectedWib && (
+              <>
+                {' · '}
+                <span className="font-mono text-ink">
+                  Target: {projectedWib}
+                </span>
+              </>
+            )}
           </p>
         </div>
 
