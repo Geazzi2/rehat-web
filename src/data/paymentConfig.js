@@ -66,6 +66,26 @@ export function buildWhatsAppSupportUrl(orderCode = '') {
   )}`;
 }
 
+export const ADMIN_ACCESS_CONFIG = {
+  sessionStorageKey: 'rehat_admin_session_v1',
+  getExpectedPin() {
+    const envPin =
+      typeof import.meta !== 'undefined' && import.meta.env?.VITE_ADMIN_PIN
+        ? String(import.meta.env.VITE_ADMIN_PIN).trim()
+        : '';
+    return envPin || '202600';
+  },
+};
+
+export function buildWhatsAppClientUrl(order) {
+  if (!order?.customerWa) return '';
+  const digits = String(order.customerWa).replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  const normalized = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+  const message = `Halo ${order.customerName}, ini tim REHAT terkait pesanan ${order.orderCode} (${order.sku} — ${order.itemName}).`;
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
+}
+
 export function buildWhatsAppRenewalUrl(project) {
   const slug = project?.slug || '';
   const code = project?.orderCode ? ` (Kode Order: ${project.orderCode})` : '';
