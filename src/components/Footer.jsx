@@ -3,7 +3,7 @@ import { BRAND_META } from '../data/catalog.js';
 
 export default function Footer() {
   return (
-    <footer className="border-t border-hairline bg-paper">
+    <footer className="no-print border-t border-hairline bg-paper">
       <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="md:col-span-5">

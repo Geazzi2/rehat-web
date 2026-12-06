@@ -19,12 +19,12 @@ export const ORDER_STATUSES = {
   },
   diproses: {
     key: 'diproses',
-    label: 'Sedang Diproses',
+    label: 'Sedang Dikerjakan',
     tone: 'pine',
   },
   preview_revisi: {
     key: 'preview_revisi',
-    label: 'Preview / Revisi',
+    label: 'Preview & Revisi',
     tone: 'pine',
   },
   selesai: {
@@ -34,6 +34,30 @@ export const ORDER_STATUSES = {
   },
 };
 
+export const ORDER_STATUS_STEPS = [
+  ORDER_STATUSES.menunggu_pembayaran,
+  ORDER_STATUSES.menunggu_verifikasi,
+  ORDER_STATUSES.diproses,
+  ORDER_STATUSES.preview_revisi,
+  ORDER_STATUSES.selesai,
+];
+
+function normalizeOrder(order) {
+  if (!order || typeof order !== 'object') return null;
+  return {
+    ...order,
+    selectedAddOns: Array.isArray(order.selectedAddOns)
+      ? order.selectedAddOns
+      : [],
+    attachmentName: String(order.attachmentName || ''),
+    paymentProofDataUrl: String(order.paymentProofDataUrl || ''),
+    deliverableUrl: String(order.deliverableUrl || ''),
+    webSlug: String(order.webSlug || ''),
+    adminNotes: String(order.adminNotes || ''),
+    completedAt: order.completedAt || null,
+  };
+}
+
 function readRawOrders() {
   if (typeof window === 'undefined' || !window.localStorage) {
     return [];
@@ -42,7 +66,9 @@ function readRawOrders() {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.map(normalizeOrder).filter(Boolean)
+      : [];
   } catch {
     return [];
   }
@@ -122,7 +148,7 @@ export async function createOrder({
   const nowIso = new Date().toISOString();
   const orderCode = generateOrderCode(orders);
 
-  const newOrder = {
+  const newOrder = normalizeOrder({
     orderCode,
     sku,
     itemName,
@@ -147,10 +173,14 @@ export async function createOrder({
     webEventTitle: String(webEventTitle || '').trim(),
     attachmentName: '',
     paymentProofDataUrl: '',
+    deliverableUrl: '',
+    webSlug: '',
+    adminNotes: '',
+    completedAt: null,
     status: 'menunggu_pembayaran',
     createdAt: nowIso,
     updatedAt: nowIso,
-  };
+  });
 
   orders.unshift(newOrder);
   writeRawOrders(orders);
@@ -171,13 +201,13 @@ export async function attachPaymentProof(
     throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
   }
 
-  const updated = {
+  const updated = normalizeOrder({
     ...orders[index],
     attachmentName: String(attachmentName || ''),
     paymentProofDataUrl: String(paymentProofDataUrl || ''),
     status: 'menunggu_verifikasi',
     updatedAt: new Date().toISOString(),
-  };
+  });
 
   orders[index] = updated;
   writeRawOrders(orders);
@@ -198,11 +228,71 @@ export async function updateOrderStatus(orderCode, nextStatus) {
     throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
   }
 
-  const updated = {
+  const nowIso = new Date().toISOString();
+  const updated = normalizeOrder({
     ...orders[index],
     status: nextStatus,
-    updatedAt: new Date().toISOString(),
-  };
+    completedAt:
+      nextStatus === 'selesai'
+        ? orders[index].completedAt || nowIso
+        : orders[index].completedAt,
+    updatedAt: nowIso,
+  });
+
+  orders[index] = updated;
+  writeRawOrders(orders);
+  return updated;
+}
+
+export async function updateOrderHandover(
+  orderCode,
+  { deliverableUrl, webSlug, adminNotes, status, completedAt } = {},
+) {
+  const normalized = String(orderCode || '').trim().toUpperCase();
+  const orders = readRawOrders();
+  const index = orders.findIndex(
+    (order) => String(order.orderCode).toUpperCase() === normalized,
+  );
+
+  if (index === -1) {
+    throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
+  }
+
+  if (status !== undefined && !ORDER_STATUSES[status]) {
+    throw new Error(`Status pesanan tidak valid: ${status}`);
+  }
+
+  const current = orders[index];
+  const nowIso = new Date().toISOString();
+  const nextStatus = status !== undefined ? status : current.status;
+  const cleanedSlug =
+    webSlug !== undefined
+      ? String(webSlug)
+          .trim()
+          .toLowerCase()
+          .replace(/^\/?p\//, '')
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+      : current.webSlug;
+
+  const updated = normalizeOrder({
+    ...current,
+    deliverableUrl:
+      deliverableUrl !== undefined
+        ? String(deliverableUrl).trim()
+        : current.deliverableUrl,
+    webSlug: cleanedSlug,
+    adminNotes:
+      adminNotes !== undefined ? String(adminNotes).trim() : current.adminNotes,
+    status: nextStatus,
+    completedAt:
+      completedAt !== undefined
+        ? completedAt
+        : nextStatus === 'selesai'
+          ? current.completedAt || nowIso
+          : current.completedAt,
+    updatedAt: nowIso,
+  });
 
   orders[index] = updated;
   writeRawOrders(orders);

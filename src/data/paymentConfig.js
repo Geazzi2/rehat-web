@@ -55,3 +55,13 @@ export function buildWhatsAppConfirmUrl(order) {
     lines.join('\n'),
   )}`;
 }
+
+export function buildWhatsAppSupportUrl(orderCode = '') {
+  const cleaned = String(orderCode || '').trim().toUpperCase();
+  const message = cleaned
+    ? `Halo Admin REHAT, saya ingin menanyakan status pesanan dengan Kode Order: ${cleaned}.`
+    : 'Halo Admin REHAT, saya membutuhkan bantuan terkait pelacakan pesanan.';
+  return `https://wa.me/${PAYMENT_CONFIG.adminWhatsApp.number}?text=${encodeURIComponent(
+    message,
+  )}`;
+}

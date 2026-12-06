@@ -29,7 +29,7 @@ export default function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-hairline bg-paper">
+    <header className="no-print sticky top-0 z-20 border-b border-hairline bg-paper">
       <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-8 sm:py-3.5">
         <Link
           to="/"
