@@ -6,31 +6,31 @@ import { BRAND_META, formatIDR, getCatalogItemBySku } from '../data/catalog.js';
 const PREVIEW_DEFAULTS = {
   'WEB-CRD-01': {
     label: 'Kartu Ucapan Web',
-    slug: 'ucapan-selamat',
+    slug: 'contoh-ucapan',
     inputLabel: 'Nama Penerima (?to=Nama)',
     placeholder: 'Dinda',
     defaultName: 'Dinda',
   },
   'WEB-RCP-01': {
     label: 'Web 2026 Recap',
-    slug: 'recap-2026',
+    slug: 'contoh-recap',
     inputLabel: 'Nama Penerima (?to=Nama)',
-    placeholder: 'Nadia',
-    defaultName: 'Nadia',
+    placeholder: 'Aldwin',
+    defaultName: 'Aldwin',
   },
   'WEB-INV-01': {
     label: 'Undangan Web Mini',
-    slug: 'undangan-syukuran',
+    slug: 'contoh-undangan',
     inputLabel: 'Nama Tamu Undangan (?to=Nama)',
-    placeholder: 'Budi Santoso',
-    defaultName: 'Budi Santoso',
+    placeholder: 'Keluarga Pak Budi',
+    defaultName: 'Keluarga Pak Budi',
   },
   'WEB-PRT-01': {
     label: 'Micro-Web Portfolio',
-    slug: 'profil-karier',
-    inputLabel: 'Nama Perusahaan / Tim HRD (?to=Nama)',
-    placeholder: 'HRD Nusantara',
-    defaultName: 'HRD Nusantara',
+    slug: 'contoh-portfolio',
+    inputLabel: 'Nama Perusahaan / Perekrut (?to=Nama)',
+    placeholder: 'Tim HRD',
+    defaultName: 'Tim HRD',
   },
 };
 
@@ -160,8 +160,8 @@ function PreviewCanvas({ previewSku, recipientName }) {
     );
   }
 
-  // WEB-PRT-01 (dan BND-02) — sapaan personal relevan untuk lamaran magang/kerja
-  const teamLabel = cleanName || 'Rekruter';
+  // WEB-PRT-01 (dan BND-02) — sapaan personal natural untuk lamaran magang/kerja
+  const visitorLabel = cleanName || 'Tim HRD';
   const portfolioLinks = [
     { label: '01 · Unduh CV ATS-Friendly (PDF)', meta: '1 HALAMAN' },
     { label: '02 · Ringkasan Proyek & Studi Kasus', meta: '3 KARYA' },
@@ -172,8 +172,8 @@ function PreviewCanvas({ previewSku, recipientName }) {
 
   return (
     <div className="bg-paper p-5 sm:p-7">
-      <div className="rounded-lg border border-hairline bg-card px-3.5 py-2.5 text-sm font-medium text-pine">
-        Halo, Tim {teamLabel} — terima kasih sudah berkunjung.
+      <div className="border-b border-hairline pb-3 text-sm font-semibold text-pine">
+        Halo, {visitorLabel} — terima kasih sudah berkunjung.
       </div>
 
       <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
@@ -325,14 +325,14 @@ export default function LivePreviewModal({ previewSku, sourceItem, onClose }) {
             <strong className="font-semibold text-ink">{sourceItem.name}</strong>{' '}
             (<span className="font-mono font-semibold text-ink">{formatIDR(sourceItem.price)}</span>)
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={simulatedUrl}
               onClick={onClose}
-              className="rounded-lg border border-hairline bg-card px-4 py-2 text-sm font-semibold text-ink transition-colors duration-150 hover:border-ink"
+              className="rounded-lg border border-hairline bg-card px-4 py-2 text-sm font-semibold text-ink no-underline transition-colors duration-150 hover:border-ink"
             >
-              Tutup
-            </button>
+              Buka Layar Penuh
+            </Link>
             <Link
               to={`/checkout?sku=${encodeURIComponent(sourceItem.sku)}`}
               onClick={onClose}

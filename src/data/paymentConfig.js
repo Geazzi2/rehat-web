@@ -65,3 +65,12 @@ export function buildWhatsAppSupportUrl(orderCode = '') {
     message,
   )}`;
 }
+
+export function buildWhatsAppRenewalUrl(project) {
+  const slug = project?.slug || '';
+  const code = project?.orderCode ? ` (Kode Order: ${project.orderCode})` : '';
+  const message = `Halo Admin REHAT, saya ingin mengajukan perpanjangan masa aktif 1 tahun (ADD-HST · +Rp8.000) untuk halaman /p/${slug}${code}.`;
+  return `https://wa.me/${PAYMENT_CONFIG.adminWhatsApp.number}?text=${encodeURIComponent(
+    message,
+  )}`;
+}
