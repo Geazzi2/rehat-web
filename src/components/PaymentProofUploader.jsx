@@ -65,6 +65,11 @@ export default function PaymentProofUploader({
   showNominalSummary = false,
   inputId = 'payment-proof-input',
 }) {
+  const methods = PAYMENT_CONFIG.paymentMethods || [];
+  const [activeMethodId, setActiveMethodId] = useState(
+    methods[0]?.id || 'dana',
+  );
+  const [failedQrIds, setFailedQrIds] = useState({});
   const [copiedField, setCopiedField] = useState('');
   const [selectedFileName, setSelectedFileName] = useState(
     order.attachmentName || '',
@@ -78,12 +83,20 @@ export default function PaymentProofUploader({
     order.status === 'menunggu_verifikasi',
   );
 
+  const activeMethod =
+    methods.find((method) => method.id === activeMethodId) ?? methods[0];
+
   useEffect(() => {
     setSelectedFileName(order.attachmentName || '');
     setPreviewDataUrl(order.paymentProofDataUrl || '');
     setUploadSuccess(order.status === 'menunggu_verifikasi');
     setUploadError('');
-  }, [order.orderCode, order.attachmentName, order.paymentProofDataUrl, order.status]);
+  }, [
+    order.orderCode,
+    order.attachmentName,
+    order.paymentProofDataUrl,
+    order.status,
+  ]);
 
   async function handleCopy(fieldKey, value) {
     try {
@@ -152,16 +165,21 @@ export default function PaymentProofUploader({
     }
   }
 
+  const cleanAccountNumber = activeMethod
+    ? String(activeMethod.accountNumber || '').replace(/[\s\-()]/g, '')
+    : '';
+  const qrFailed = activeMethod ? Boolean(failedQrIds[activeMethod.id]) : true;
+
   return (
     <div>
-      {/* Instruksi Pembayaran */}
+      {/* Instruksi Pembayaran E-Wallet (DANA / ShopeePay) */}
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-lg font-bold text-ink">
             Instruksi Pembayaran
           </h2>
           <span className="font-mono text-xs text-muted">
-            TRANSFER BANK / QRIS
+            E-WALLET · QR LANGSUNG
           </span>
         </div>
 
@@ -187,90 +205,119 @@ export default function PaymentProofUploader({
           </div>
         )}
 
-        {PAYMENT_CONFIG.isPlaceholderConfig && (
-          <p className="mt-2 text-xs leading-relaxed text-muted">
-            {PAYMENT_CONFIG.configNote}
-          </p>
+        {/* Switcher Metode Pembayaran (DANA | ShopeePay) */}
+        {methods.length > 0 && (
+          <div
+            role="tablist"
+            aria-label="Pilih metode e-wallet"
+            className="mt-4 flex flex-wrap gap-2 border-b border-hairline"
+          >
+            {methods.map((method) => {
+              const isSelected = method.id === activeMethod?.id;
+              return (
+                <button
+                  key={method.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveMethodId(method.id)}
+                  className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors duration-150 ${
+                    isSelected
+                      ? 'border-pine text-pine'
+                      : 'border-transparent text-muted hover:text-ink'
+                  }`}
+                >
+                  {method.label}
+                </button>
+              );
+            })}
+          </div>
         )}
 
-        <div className="mt-4 grid grid-cols-1 gap-6 border-t border-hairline pt-4 sm:grid-cols-12">
-          <div className="space-y-3 sm:col-span-7">
-            <div>
-              <span className="font-mono text-xs text-muted">
-                TRANSFER BANK ({PAYMENT_CONFIG.bankTransfer.bankName})
-              </span>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <span className="font-mono text-lg font-bold text-ink">
-                  {PAYMENT_CONFIG.bankTransfer.accountNumber}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopy(
-                      'account',
-                      PAYMENT_CONFIG.bankTransfer.accountNumber,
-                    )
-                  }
-                  className="rounded border border-hairline bg-paper px-2 py-0.5 text-xs font-semibold text-ink transition-colors duration-150 hover:border-ink"
+        {activeMethod && (
+          <div
+            role="tabpanel"
+            className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-12 sm:items-start"
+          >
+            {/* Kolom Gambar QR Asli */}
+            <div className="flex flex-col items-center sm:col-span-5">
+              {!qrFailed ? (
+                <div className="w-full max-w-[220px] rounded-lg border border-hairline bg-card p-2.5">
+                  <img
+                    src={activeMethod.qrImage}
+                    alt={`QR Pembayaran ${activeMethod.label} REHAT`}
+                    onError={() =>
+                      setFailedQrIds((prev) => ({
+                        ...prev,
+                        [activeMethod.id]: true,
+                      }))
+                    }
+                    className="h-auto w-full rounded object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="flex w-full max-w-[220px] flex-col items-center justify-center rounded-lg border border-hairline bg-paper px-4 py-8 text-center">
+                  <span className="font-mono text-xs font-semibold text-muted">
+                    QR {activeMethod.label.toUpperCase()}
+                  </span>
+                  <p className="mt-2 text-xs leading-relaxed text-muted">
+                    Gambar QR tidak dapat dimuat. Gunakan tombol Salin Nomor di samping untuk transfer langsung.
+                  </p>
+                </div>
+              )}
+
+              {!qrFailed && (
+                <a
+                  href={activeMethod.qrImage}
+                  download={`QR-REHAT-${activeMethod.label}.png`}
+                  className="mt-2.5 font-mono text-xs font-semibold text-pine underline"
                 >
-                  {copiedField === 'account' ? 'Tersalin' : 'Salin'}
-                </button>
+                  Unduh Gambar QR ({activeMethod.label})
+                </a>
+              )}
+            </div>
+
+            {/* Kolom Detail Nomor & Instruksi */}
+            <div className="space-y-3 border-t border-hairline pt-4 sm:col-span-7 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5">
+              <div>
+                <span className="font-mono text-xs text-muted">
+                  NOMOR {activeMethod.label.toUpperCase()}
+                </span>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-lg font-bold text-ink">
+                    {activeMethod.accountNumber}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(`account-${activeMethod.id}`, cleanAccountNumber)
+                    }
+                    className="rounded-lg border border-hairline bg-paper px-2.5 py-1 text-xs font-semibold text-ink transition-colors duration-150 hover:border-ink"
+                  >
+                    {copiedField === `account-${activeMethod.id}`
+                      ? 'Nomor Tersalin'
+                      : 'Salin Nomor'}
+                  </button>
+                </div>
+                <p className="mt-1.5 text-sm font-medium text-ink">
+                  a.n. {activeMethod.accountName}
+                </p>
               </div>
-              <p className="mt-1 text-xs text-muted">
-                a.n. {PAYMENT_CONFIG.bankTransfer.accountHolder}
+
+              <p className="border-t border-hairline pt-3 text-xs leading-relaxed text-muted">
+                {activeMethod.scanHint}
+              </p>
+
+              <p className="text-xs text-muted">
+                Pastikan nominal transfer sesuai tagihan{' '}
+                <strong className="font-mono font-semibold text-ink">
+                  {formatIDR(order.totalPrice)}
+                </strong>{' '}
+                lalu unggah tangkapan layar bukti bayar di bawah ini.
               </p>
             </div>
-
-            <div className="border-t border-hairline pt-3 text-xs leading-relaxed text-muted">
-              <strong className="font-semibold text-ink">
-                QRIS ({PAYMENT_CONFIG.qris.merchantName}):
-              </strong>{' '}
-              {PAYMENT_CONFIG.qris.instruction}
-            </div>
           </div>
-
-          <div className="flex flex-col items-center justify-center border-t border-hairline pt-4 sm:col-span-5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5">
-            <svg
-              width="116"
-              height="116"
-              viewBox="0 0 116 116"
-              fill="none"
-              role="img"
-              aria-label="Ilustrasi QRIS konfigurasi pra-live REHAT"
-              className="text-ink"
-            >
-              <rect
-                x="1"
-                y="1"
-                width="114"
-                height="114"
-                rx="6"
-                fill="#F6F4EE"
-                stroke="#E2DDD2"
-                strokeWidth="2"
-              />
-              <rect x="14" y="14" width="26" height="26" stroke="currentColor" strokeWidth="4" />
-              <rect x="22" y="22" width="10" height="10" fill="currentColor" />
-              <rect x="76" y="14" width="26" height="26" stroke="currentColor" strokeWidth="4" />
-              <rect x="84" y="22" width="10" height="10" fill="currentColor" />
-              <rect x="14" y="76" width="26" height="26" stroke="currentColor" strokeWidth="4" />
-              <rect x="22" y="84" width="10" height="10" fill="currentColor" />
-              <rect x="48" y="16" width="8" height="8" fill="#1B5E4A" />
-              <rect x="60" y="28" width="8" height="8" fill="currentColor" />
-              <rect x="48" y="48" width="20" height="20" fill="#1B5E4A" />
-              <rect x="20" y="52" width="12" height="8" fill="currentColor" />
-              <rect x="76" y="52" width="10" height="10" fill="currentColor" />
-              <rect x="92" y="52" width="10" height="16" fill="currentColor" />
-              <rect x="52" y="78" width="12" height="10" fill="currentColor" />
-              <rect x="76" y="76" width="12" height="12" fill="#1B5E4A" />
-              <rect x="92" y="90" width="10" height="12" fill="currentColor" />
-              <rect x="52" y="94" width="16" height="8" fill="currentColor" />
-            </svg>
-            <span className="mt-2 font-mono text-xs text-muted">
-              {PAYMENT_CONFIG.qris.nmidLabel}
-            </span>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Form Unggah Bukti Pembayaran */}
@@ -282,7 +329,7 @@ export default function PaymentProofUploader({
           Unggah Bukti Transfer
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-muted">
-          Unggah tangkapan layar transfer atau struk QRIS (PNG, JPG, atau WEBP, maks 2 MB) agar status pesanan langsung masuk antrean verifikasi.
+          Unggah tangkapan layar bukti pembayaran DANA atau ShopeePay (PNG, JPG, atau WEBP, maks 2 MB) agar status pesanan langsung masuk antrean verifikasi.
         </p>
 
         <div className="mt-4">

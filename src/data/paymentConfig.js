@@ -1,30 +1,36 @@
 import { formatIDR } from './catalog.js';
 
 /**
- * Konfigurasi Pembayaran & Kontak Admin REHAT
- * CATATAN: Ganti nilai rekening, QRIS, dan nomor WhatsApp di file ini
- * dengan data resmi REHAT sebelum peluncuran produksi (live).
+ * Konfigurasi Pembayaran E-Wallet (DANA & ShopeePay) & Kontak Admin REHAT.
+ * Isi nomor WhatsApp admin, nomor HP e-wallet, dan nama akun Anda di bawah ini.
  */
 export const PAYMENT_CONFIG = {
-  isPlaceholderConfig: true,
-  configNote:
-    'Data rekening, QRIS, dan nomor WhatsApp di bawah ini adalah konfigurasi siap-ganti dari src/data/paymentConfig.js sebelum live.',
+  isPlaceholderConfig: false,
   adminWhatsApp: {
-    number: '6281200000000',
-    display: '+62 812-0000-0000',
+    number: '6285813073763',
+    display: '0858-1307-3763',
     label: 'Admin Studio REHAT',
   },
-  bankTransfer: {
-    bankName: 'BCA',
-    accountNumber: '1234567890',
-    accountHolder: 'REHAT Studio Digital (Konfigurasi Pra-Live)',
-  },
-  qris: {
-    merchantName: 'REHAT — Rekayasa Halaman & Tampilan',
-    nmidLabel: 'ID-CONFIG-PRA-LIVE',
-    instruction:
-      'Pindai QRIS lewat m-banking atau e-wallet (GoPay, OVO, DANA, ShopeePay), lalu masukkan nominal persis sesuai tagihan.',
-  },
+  paymentMethods: [
+    {
+      id: 'dana',
+      label: 'DANA',
+      accountNumber: '085813073763',
+      accountName: 'Aldwin Fernando',
+      qrImage: '/qr-dana.png',
+      scanHint:
+        'Scan via aplikasi DANA, atau transfer ke nomor di atas dari DANA / menu Top Up DANA di m-banking.',
+    },
+    {
+      id: 'shopeepay',
+      label: 'ShopeePay',
+      accountNumber: '085813073763',
+      accountName: 'Aldwin Fernando',
+      qrImage: '/qr-shopeepay.png',
+      scanHint:
+        'Scan via aplikasi Shopee / ShopeePay, atau transfer ke nomor di atas dari ShopeePay / menu Top Up ShopeePay di m-banking.',
+    },
+  ],
 };
 
 export function buildWhatsAppConfirmUrl(order) {
