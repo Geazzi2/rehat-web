@@ -184,3 +184,34 @@ CREATE POLICY "rsvp_entries_insert_mvp"
   FOR INSERT
   TO anon, authenticated
   WITH CHECK (true);
+
+-- =============================================================================
+-- 6. Supabase Storage: Bucket Publik `deliverables` (Idempoten)
+--    Dipakai oleh Admin Studio (/admin) untuk unggah langsung hasil pengerjaan
+--    (PDF, PPTX, DOCX, ZIP, Gambar) yang otomatis mengisi kolom `deliverable_url`.
+-- =============================================================================
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('deliverables', 'deliverables', true)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "deliverables_public_read" ON storage.objects;
+CREATE POLICY "deliverables_public_read"
+  ON storage.objects
+  FOR SELECT
+  TO anon, authenticated
+  USING (bucket_id = 'deliverables');
+
+DROP POLICY IF EXISTS "deliverables_upload_mvp" ON storage.objects;
+CREATE POLICY "deliverables_upload_mvp"
+  ON storage.objects
+  FOR INSERT
+  TO anon, authenticated
+  WITH CHECK (bucket_id = 'deliverables');
+
+DROP POLICY IF EXISTS "deliverables_update_mvp" ON storage.objects;
+CREATE POLICY "deliverables_update_mvp"
+  ON storage.objects
+  FOR UPDATE
+  TO anon, authenticated
+  USING (bucket_id = 'deliverables')
+  WITH CHECK (bucket_id = 'deliverables');

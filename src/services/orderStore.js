@@ -735,3 +735,169 @@ export async function appendClientUpdate(
   writeRawOrders(orders);
   return updated;
 }
+
+const DELIVERABLE_EXTENSION_MIME_MAP = {
+  pdf: 'application/pdf',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  ppt: 'application/vnd.ms-powerpoint',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  doc: 'application/msword',
+  zip: 'application/zip',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+};
+
+const DELIVERABLE_ALLOWED_MIMES = new Set([
+  ...Object.values(DELIVERABLE_EXTENSION_MIME_MAP),
+  'image/jpg',
+  'application/x-zip-compressed',
+]);
+
+export function sanitizeDeliverableFileName(rawName) {
+  const trimmed = String(rawName || '').trim();
+  if (!trimmed) return 'file-hasil';
+
+  const lastDot = trimmed.lastIndexOf('.');
+  const hasExt = lastDot > 0 && lastDot < trimmed.length - 1;
+  const rawBase = hasExt ? trimmed.slice(0, lastDot) : trimmed;
+  const rawExt = hasExt
+    ? trimmed
+        .slice(lastDot + 1)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+    : '';
+
+  const safeBase =
+    rawBase
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'file-hasil';
+
+  return rawExt ? `${safeBase}.${rawExt}` : safeBase;
+}
+
+export function validateDeliverableFile(
+  file,
+  { supabaseMode = isSupabaseConfigured() } = {},
+) {
+  if (!file) {
+    throw new Error('Pilih file hasil pengerjaan terlebih dahulu.');
+  }
+
+  const rawName = String(file.name || '').trim();
+  const lastDot = rawName.lastIndexOf('.');
+  const ext =
+    lastDot > 0 && lastDot < rawName.length - 1
+      ? rawName.slice(lastDot + 1).toLowerCase()
+      : '';
+  const rawMime = String(file.type || '').toLowerCase().trim();
+
+  let resolvedMime = '';
+  if (ext && DELIVERABLE_EXTENSION_MIME_MAP[ext]) {
+    if (
+      rawMime &&
+      rawMime !== 'application/octet-stream' &&
+      DELIVERABLE_ALLOWED_MIMES.has(rawMime)
+    ) {
+      resolvedMime =
+        rawMime === 'image/jpg'
+          ? 'image/jpeg'
+          : rawMime === 'application/x-zip-compressed'
+            ? 'application/zip'
+            : rawMime;
+    } else {
+      resolvedMime = DELIVERABLE_EXTENSION_MIME_MAP[ext];
+    }
+  } else if (!ext && rawMime && DELIVERABLE_ALLOWED_MIMES.has(rawMime)) {
+    resolvedMime =
+      rawMime === 'image/jpg'
+        ? 'image/jpeg'
+        : rawMime === 'application/x-zip-compressed'
+          ? 'application/zip'
+          : rawMime;
+  }
+
+  if (!resolvedMime) {
+    throw new Error(
+      'Format file tidak didukung. Gunakan PDF, PPTX, PPT, DOCX, DOC, ZIP, PNG, JPG, atau WEBP.',
+    );
+  }
+
+  const maxMb = supabaseMode ? 25 : 3;
+  const maxBytes = maxMb * 1024 * 1024;
+  if (Number(file.size) > maxBytes) {
+    throw new Error(
+      `Ukuran file melebihi batas maksimal ${maxMb} MB${
+        supabaseMode ? '' : ' pada mode penyimpanan lokal'
+      }.`,
+    );
+  }
+
+  return {
+    resolvedMime,
+    safeFileName: sanitizeDeliverableFileName(rawName),
+    maxMb,
+  };
+}
+
+function readDeliverableAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () =>
+      reject(new Error('Gagal membaca berkas hasil di browser.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadDeliverableFile(orderCode, file) {
+  const cleanOrderCode =
+    String(orderCode || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '') || 'ORDER';
+  const supabaseMode = isSupabaseConfigured();
+  const { resolvedMime, safeFileName } = validateDeliverableFile(file, {
+    supabaseMode,
+  });
+
+  if (supabaseMode) {
+    const storagePath = `${cleanOrderCode}/${Date.now()}-${safeFileName}`;
+    const { error } = await supabase.storage
+      .from('deliverables')
+      .upload(storagePath, file, {
+        upsert: true,
+        contentType: resolvedMime,
+      });
+
+    if (error) {
+      throw new Error(
+        `Gagal mengunggah file hasil ke Storage: ${error.message}`,
+      );
+    }
+
+    const { data } = supabase.storage
+      .from('deliverables')
+      .getPublicUrl(storagePath);
+
+    if (!data?.publicUrl) {
+      throw new Error(
+        'File terunggah, tetapi tautan publik Storage tidak ditemukan.',
+      );
+    }
+
+    return {
+      url: data.publicUrl,
+      fileName: file.name || safeFileName,
+      storageMode: 'supabase-storage',
+    };
+  }
+
+  const dataUrl = await readDeliverableAsDataUrl(file);
+  return {
+    url: dataUrl,
+    fileName: file.name || safeFileName,
+    storageMode: 'local-data-url',
+  };
+}

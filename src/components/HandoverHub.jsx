@@ -4,8 +4,22 @@ import GuestQrGenerator from './GuestQrGenerator.jsx';
 function normalizeExternalUrl(rawUrl) {
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) return '';
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(https?:\/\/|data:)/i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
+}
+
+function extractStorageFileName(url) {
+  const marker = '/storage/v1/object/public/deliverables/';
+  if (!url || !url.includes(marker)) return '';
+  try {
+    const cleanPath = url.split(/[?#]/)[0];
+    const lastSegment = cleanPath.split('/').pop() || '';
+    if (!lastSegment) return '';
+    const decoded = decodeURIComponent(lastSegment);
+    return decoded.replace(/^\d+-/, '');
+  } catch {
+    return '';
+  }
 }
 
 export default function HandoverHub({ order }) {
@@ -19,6 +33,8 @@ export default function HandoverHub({ order }) {
   );
   const deliverableHref = normalizeExternalUrl(order.deliverableUrl);
   const hasDeliverable = Boolean(deliverableHref);
+  const isDataDeliverable = /^data:/i.test(deliverableHref);
+  const storageFileName = extractStorageFileName(deliverableHref);
   const hasWebSlug = Boolean(order.webSlug);
 
   return (
@@ -55,16 +71,25 @@ export default function HandoverHub({ order }) {
         )}
 
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-hairline pt-4">
-          {hasDeliverable && (
-            <a
-              href={deliverableHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-card no-underline transition-colors duration-150 hover:bg-pine-hover"
-            >
-              Unduh / Buka Hasil File
-            </a>
-          )}
+          {hasDeliverable &&
+            (isDataDeliverable ? (
+              <a
+                href={deliverableHref}
+                download="hasil-rehat"
+                className="inline-flex items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-card no-underline transition-colors duration-150 hover:bg-pine-hover"
+              >
+                Unduh / Buka Hasil File
+              </a>
+            ) : (
+              <a
+                href={deliverableHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-card no-underline transition-colors duration-150 hover:bg-pine-hover"
+              >
+                Unduh / Buka Hasil File
+              </a>
+            ))}
 
           {hasWebSlug && (
             <Link
@@ -85,6 +110,12 @@ export default function HandoverHub({ order }) {
             </p>
           )}
         </div>
+
+        {storageFileName && (
+          <p className="mt-2.5 mb-0 break-all font-mono text-xs text-muted">
+            Berkas siap unduh: <strong className="text-ink">{storageFileName}</strong>
+          </p>
+        )}
       </div>
 
       {hasQrAddOn && <GuestQrGenerator order={order} />}

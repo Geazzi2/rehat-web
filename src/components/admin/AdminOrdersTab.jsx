@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, ExternalLink } from 'lucide-react';
 import { formatIDR } from '../../data/catalog.js';
@@ -7,6 +7,7 @@ import {
   ORDER_STATUSES,
   ORDER_STATUS_STEPS,
   updateOrderHandover,
+  uploadDeliverableFile,
 } from '../../services/orderStore.js';
 import {
   isWebOrder,
@@ -55,7 +56,7 @@ function formatWibDateTime(iso) {
 function normalizeExternalHref(rawUrl) {
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) return '';
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(https?:\/\/|data:)/i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
 
@@ -75,6 +76,10 @@ export default function AdminOrdersTab({
   const [isSaving, setIsSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [isUploadingDeliverable, setIsUploadingDeliverable] = useState(false);
+  const [deliverableUploadSuccess, setDeliverableUploadSuccess] = useState('');
+  const [deliverableUploadError, setDeliverableUploadError] = useState('');
+  const deliverableInputRef = useRef(null);
 
   const prioritizedOrders = useMemo(
     () => sortOrdersBySlaPriority(orders),
@@ -121,6 +126,40 @@ export default function AdminOrdersTab({
     selectedOrder?.webSlug,
     selectedOrder?.adminNotes,
   ]);
+
+  useEffect(() => {
+    setIsUploadingDeliverable(false);
+    setDeliverableUploadSuccess('');
+    setDeliverableUploadError('');
+    if (deliverableInputRef.current) {
+      deliverableInputRef.current.value = '';
+    }
+  }, [selectedOrder?.orderCode]);
+
+  async function handleDeliverableFileChange(event) {
+    const file = event.target.files?.[0];
+    setDeliverableUploadError('');
+    setDeliverableUploadSuccess('');
+    if (!file || !selectedOrder) return;
+
+    setIsUploadingDeliverable(true);
+    try {
+      const result = await uploadDeliverableFile(selectedOrder.orderCode, file);
+      setFormDeliverableUrl(result.url);
+      setDeliverableUploadSuccess(
+        `File ${result.fileName} berhasil diunggah dan tautannya otomatis terisi. Klik 'Simpan Status & Serah Terima' untuk meneruskannya ke klien.`,
+      );
+    } catch (err) {
+      setDeliverableUploadError(
+        err?.message || 'Gagal mengunggah file hasil pengerjaan.',
+      );
+      if (deliverableInputRef.current) {
+        deliverableInputRef.current.value = '';
+      }
+    } finally {
+      setIsUploadingDeliverable(false);
+    }
+  }
 
   function handleRequestPaymentReupload() {
     setFormStatus('menunggu_pembayaran');
@@ -678,6 +717,45 @@ export default function AdminOrdersTab({
 
                 <div>
                   <label
+                    htmlFor="admin-deliverable-file"
+                    className="block font-mono text-xs font-medium text-muted"
+                  >
+                    ATAU UNGGAH FILE HASIL LANGSUNG (PDF, PPTX, DOCX, ZIP, GAMBAR · MAKS 25 MB)
+                  </label>
+                  <input
+                    ref={deliverableInputRef}
+                    id="admin-deliverable-file"
+                    type="file"
+                    disabled={isUploadingDeliverable}
+                    accept=".pdf,.pptx,.ppt,.docx,.doc,.zip,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip,image/png,image/jpeg,image/webp"
+                    onChange={handleDeliverableFileChange}
+                    className="mt-1.5 block w-full cursor-pointer rounded-lg border border-hairline bg-paper px-3 py-2 text-xs text-ink file:mr-3 file:rounded file:border-0 file:bg-pine file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-card disabled:opacity-60"
+                  />
+
+                  {isUploadingDeliverable && (
+                    <p className="mt-1.5 mb-0 font-mono text-xs text-muted">
+                      Mengunggah file hasil...
+                    </p>
+                  )}
+
+                  {deliverableUploadError && (
+                    <p
+                      role="alert"
+                      className="mt-1.5 mb-0 text-xs font-medium text-terracotta"
+                    >
+                      {deliverableUploadError}
+                    </p>
+                  )}
+
+                  {deliverableUploadSuccess && (
+                    <p className="mt-1.5 mb-0 text-xs font-semibold text-pine">
+                      {deliverableUploadSuccess}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
                     htmlFor="admin-notes-input"
                     className="block font-mono text-xs font-medium text-muted"
                   >
@@ -708,10 +786,14 @@ export default function AdminOrdersTab({
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="submit"
-                    disabled={isSaving}
+                    disabled={isSaving || isUploadingDeliverable}
                     className="inline-flex items-center justify-center rounded-lg bg-pine px-5 py-2.5 text-sm font-semibold text-card transition-colors duration-150 hover:bg-pine-hover disabled:opacity-60"
                   >
-                    {isSaving ? 'Menyimpan...' : 'Simpan Status & Serah Terima'}
+                    {isSaving
+                      ? 'Menyimpan...'
+                      : isUploadingDeliverable
+                        ? 'Menunggu Unggahan...'
+                        : 'Simpan Status & Serah Terima'}
                   </button>
 
                   {selectedOrder.status === 'menunggu_verifikasi' && (
