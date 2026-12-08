@@ -45,6 +45,28 @@ export const ORDER_STATUS_STEPS = [
   ORDER_STATUSES.selesai,
 ];
 
+function normalizeExternalUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+function normalizeClientUpdates(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry, idx) => ({
+      id: String(entry.id || `upd-legacy-${idx}`),
+      note: String(entry.note || '').trim(),
+      linkUrl: normalizeExternalUrl(entry.linkUrl),
+      fileName: String(entry.fileName || '').trim(),
+      fileMime: String(entry.fileMime || '').trim(),
+      fileDataUrl: String(entry.fileDataUrl || ''),
+      createdAt: entry.createdAt || new Date().toISOString(),
+    }));
+}
+
 function normalizeOrder(order) {
   if (!order || typeof order !== 'object') return null;
   return {
@@ -79,6 +101,7 @@ function normalizeOrder(order) {
     deliverableUrl: String(order.deliverableUrl || ''),
     webSlug: String(order.webSlug || ''),
     adminNotes: String(order.adminNotes || ''),
+    clientUpdates: normalizeClientUpdates(order.clientUpdates),
     createdAt: order.createdAt || new Date().toISOString(),
     updatedAt: order.updatedAt || new Date().toISOString(),
     completedAt: order.completedAt || null,
@@ -113,6 +136,7 @@ export function orderToDbRow(order) {
     deliverable_url: normalized.deliverableUrl,
     web_slug: normalized.webSlug,
     admin_notes: normalized.adminNotes,
+    client_updates: normalized.clientUpdates,
     created_at: normalized.createdAt,
     updated_at: normalized.updatedAt,
     completed_at: normalized.completedAt,
@@ -146,6 +170,7 @@ export function dbRowToOrder(row) {
     deliverableUrl: row.deliverable_url,
     webSlug: row.web_slug,
     adminNotes: row.admin_notes,
+    clientUpdates: row.client_updates,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     completedAt: row.completed_at,
@@ -355,6 +380,7 @@ export async function createOrder({
     deliverableUrl: '',
     webSlug: '',
     adminNotes: '',
+    clientUpdates: [],
     completedAt: null,
     status: 'menunggu_pembayaran',
     createdAt: nowIso,
@@ -620,6 +646,76 @@ export async function updateOrderHandover(
         : nextStatus === 'selesai'
           ? current.completedAt || nowIso
           : current.completedAt,
+    updatedAt: nowIso,
+  });
+
+  orders[index] = updated;
+  writeRawOrders(orders);
+  return updated;
+}
+
+export async function appendClientUpdate(
+  orderCode,
+  { note = '', linkUrl = '', fileName = '', fileMime = '', fileDataUrl = '' } = {},
+) {
+  const normalized = String(orderCode || '').trim().toUpperCase();
+  const cleanNote = String(note || '').trim();
+  const cleanLinkUrl = normalizeExternalUrl(linkUrl);
+  const cleanFileDataUrl = String(fileDataUrl || '');
+
+  if (!cleanNote && !cleanLinkUrl && !cleanFileDataUrl) {
+    throw new Error(
+      'Isi minimal salah satu: catatan, tautan materi, atau lampiran berkas sebelum mengirim.',
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+  const newEntry = {
+    id: `upd-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+    note: cleanNote,
+    linkUrl: cleanLinkUrl,
+    fileName: String(fileName || '').trim(),
+    fileMime: String(fileMime || '').trim(),
+    fileDataUrl: cleanFileDataUrl,
+    createdAt: nowIso,
+  };
+
+  if (isSupabaseConfigured()) {
+    const current = await getOrderByCode(normalized);
+    if (!current) {
+      throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
+    }
+
+    const nextUpdates = [newEntry, ...(current.clientUpdates || [])];
+    const { data, error } = await supabase
+      .from('orders')
+      .update({
+        client_updates: nextUpdates,
+        updated_at: nowIso,
+      })
+      .eq('order_code', normalized)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(`Gagal mengirim catatan/berkas susulan: ${error.message}`);
+    }
+    return dbRowToOrder(data);
+  }
+
+  const orders = readRawOrders();
+  const index = orders.findIndex(
+    (order) => String(order.orderCode).toUpperCase() === normalized,
+  );
+
+  if (index === -1) {
+    throw new Error(`Pesanan ${normalized} tidak ditemukan.`);
+  }
+
+  const current = orders[index];
+  const updated = normalizeOrder({
+    ...current,
+    clientUpdates: [newEntry, ...(current.clientUpdates || [])],
     updatedAt: nowIso,
   });
 

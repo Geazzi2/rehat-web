@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
   deliverable_url TEXT NOT NULL DEFAULT '',
   web_slug TEXT NOT NULL DEFAULT '',
   admin_notes TEXT NOT NULL DEFAULT '',
+  client_updates JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   completed_at TIMESTAMPTZ
@@ -50,6 +51,10 @@ CREATE TABLE IF NOT EXISTS public.orders (
 CREATE INDEX IF NOT EXISTS orders_status_idx ON public.orders (status);
 CREATE INDEX IF NOT EXISTS orders_created_at_idx ON public.orders (created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_web_slug_idx ON public.orders (web_slug);
+
+-- Migrasi idempoten untuk database produksi yang sudah berjalan:
+ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS client_updates JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- ----------------------------------------------------------------------------
 -- 2. Tabel Proyek Halaman Web Interaktif (public.web_projects)

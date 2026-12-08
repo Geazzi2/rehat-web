@@ -33,6 +33,27 @@ function validateOptionalUrl(rawValue) {
   }
 }
 
+function getBriefPlaceholder(sku) {
+  const normalized = String(sku || '').trim().toUpperCase();
+  if (normalized === 'AKD-CV-01' || normalized === 'BND-02') {
+    return 'Tuliskan ringkasan riwayat pendidikan, pengalaman kerja/organisasi, keahlian, dan posisi yang dilamar (atau tempel link CV lama/Google Drive di kolom bawah).';
+  }
+  if (normalized === 'AKD-DOC-01') {
+    return 'Jelaskan pedoman margin/font kampus, jumlah halaman, serta bagian yang perlu dirapikan. Tempel link Google Drive/dokumen di bawah jika sudah siap.';
+  }
+  if (
+    normalized === 'AKD-PPT-01' ||
+    normalized === 'AKD-PPT-02' ||
+    normalized === 'BND-01'
+  ) {
+    return 'Jelaskan topik presentasi, nuansa warna yang diinginkan, dan target audiens. Tempel link materi/slide mentah di bawah jika ada.';
+  }
+  if (normalized.startsWith('WEB-') || normalized === 'BND-03') {
+    return 'Tuliskan teks ucapan/bio, daftar momen/tautan, warna favorit, atau detail acara. Foto bisa lewat link Drive di bawah atau kirim via WhatsApp setelah checkout.';
+  }
+  return 'Jelaskan gaya tata letak yang diinginkan, pedoman margin/warna, tenggat waktu khusus, atau detail halaman.';
+}
+
 export default function CheckoutPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const skuParam = searchParams.get('sku')?.trim().toUpperCase() || '';
@@ -598,7 +619,7 @@ export default function CheckoutPage() {
                       setErrors((prev) => ({ ...prev, briefText: '' }));
                     }
                   }}
-                  placeholder="Jelaskan gaya tata letak yang diinginkan, pedoman margin/warna, tenggat waktu khusus, atau detail halaman."
+                  placeholder={getBriefPlaceholder(activeItem.sku)}
                   className={`mt-1.5 w-full rounded-lg border bg-paper px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-pine focus:outline-none ${
                     errors.briefText ? 'border-terracotta' : 'border-hairline'
                   }`}

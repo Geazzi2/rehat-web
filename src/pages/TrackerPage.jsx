@@ -10,6 +10,7 @@ import {
 import OrderProgressStepper from '../components/OrderProgressStepper.jsx';
 import PaymentProofUploader from '../components/PaymentProofUploader.jsx';
 import HandoverHub from '../components/HandoverHub.jsx';
+import ClientUpdatePanel from '../components/ClientUpdatePanel.jsx';
 import DigitalReceipt from '../components/DigitalReceipt.jsx';
 
 export default function TrackerPage() {
@@ -252,6 +253,11 @@ export default function TrackerPage() {
             )}
 
             <HandoverHub order={order} />
+
+            <ClientUpdatePanel
+              order={order}
+              onOrderUpdated={handleOrderUpdated}
+            />
 
             <DigitalReceipt order={order} />
           </div>

@@ -1,3 +1,5 @@
+import { MessageCircle } from 'lucide-react';
+import { buildWhatsAppOrderChatUrl } from '../data/paymentConfig.js';
 import { ORDER_STATUS_STEPS } from '../services/orderStore.js';
 import { formatEstimatedCompletionWib } from '../utils/slaTime.js';
 
@@ -11,6 +13,7 @@ export default function OrderProgressStepper({ order }) {
     order.status !== 'selesai'
       ? formatEstimatedCompletionWib(order.finalSlaHours, order.createdAt)
       : '';
+  const waChatUrl = buildWhatsAppOrderChatUrl(order);
 
   const activeBadgeClass = isExpress
     ? 'bg-terracotta text-card border-terracotta'
@@ -57,6 +60,15 @@ export default function OrderProgressStepper({ order }) {
           >
             SLA {order.finalSlaHours} JAM{isExpress ? ' · EXPRESS' : ''}
           </span>
+          <a
+            href={waChatUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-pine bg-paper px-2.5 py-1 text-xs font-semibold text-pine no-underline transition-colors duration-150 hover:bg-pine hover:text-card"
+          >
+            <MessageCircle size={13} strokeWidth={1.5} aria-hidden="true" />
+            <span>Chat Admin via WhatsApp</span>
+          </a>
         </div>
       </div>
 

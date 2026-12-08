@@ -91,6 +91,30 @@ export function buildWhatsAppInquiryUrl() {
   )}`;
 }
 
+const ORDER_STATUS_LABELS = {
+  menunggu_pembayaran: 'Menunggu Pembayaran',
+  menunggu_verifikasi: 'Menunggu Verifikasi',
+  diproses: 'Sedang Dikerjakan',
+  preview_revisi: 'Preview & Revisi',
+  selesai: 'Selesai',
+};
+
+export function buildWhatsAppOrderChatUrl(order) {
+  if (!order) return buildWhatsAppInquiryUrl();
+  const statusLabel = ORDER_STATUS_LABELS[order.status] || order.status || '-';
+  const lines = [
+    `Halo Admin REHAT, saya ingin berdiskusi / mengirim materi terkait pesanan berikut:`,
+    ``,
+    `Kode Order: ${order.orderCode}`,
+    `Nama: ${order.customerName}`,
+    `Paket: ${order.sku} — ${order.itemName}`,
+    `Status Saat Ini: ${statusLabel}`,
+  ];
+  return `https://wa.me/${PAYMENT_CONFIG.adminWhatsApp.number}?text=${encodeURIComponent(
+    lines.join('\n'),
+  )}`;
+}
+
 function resolveAppOrigin(originOverride = '') {
   if (originOverride) return String(originOverride).replace(/\/+$/, '');
   if (typeof window !== 'undefined' && window.location?.origin) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Download, ExternalLink } from 'lucide-react';
 import { formatIDR } from '../../data/catalog.js';
 import { buildWhatsAppClientUrl } from '../../data/paymentConfig.js';
 import {
@@ -30,6 +31,31 @@ function formatShortDate(iso) {
   } catch {
     return iso;
   }
+}
+
+function formatWibDateTime(iso) {
+  if (!iso) return '-';
+  try {
+    const formatted = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date(iso));
+    return `${formatted} WIB`;
+  } catch {
+    return iso;
+  }
+}
+
+function normalizeExternalHref(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
 }
 
 export default function AdminOrdersTab({
@@ -223,6 +249,9 @@ export default function AdminOrdersTab({
                   ORDER_STATUSES.menunggu_pembayaran;
                 const showUrgentExpress =
                   order.isExpress && order.status !== 'selesai';
+                const clientUpdateCount = Array.isArray(order.clientUpdates)
+                  ? order.clientUpdates.length
+                  : 0;
 
                 return (
                   <li key={order.orderCode}>
@@ -244,6 +273,11 @@ export default function AdminOrdersTab({
                           {order.orderCode}
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
+                          {clientUpdateCount > 0 && (
+                            <span className="rounded border border-pine bg-paper px-2 py-0.5 font-mono text-xs font-semibold text-pine">
+                              {clientUpdateCount} BALASAN KLIEN
+                            </span>
+                          )}
                           <span
                             className={`rounded px-2 py-0.5 font-mono text-xs font-semibold ${
                               showUrgentExpress
@@ -394,7 +428,7 @@ export default function AdminOrdersTab({
                         <dt className="font-mono text-muted">TAUTAN MATERI</dt>
                         <dd className="m-0 break-all">
                           <a
-                            href={selectedOrder.assetLink}
+                            href={normalizeExternalHref(selectedOrder.assetLink)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="font-mono text-pine underline"
@@ -442,6 +476,111 @@ export default function AdminOrdersTab({
                   ) : (
                     <p className="mt-1 text-xs text-muted">
                       Belum ada bukti transfer yang diunggah oleh pemesan.
+                    </p>
+                  )}
+                </div>
+
+                {/* Materi Susulan & Catatan Revisi Klien */}
+                <div className="border-t border-hairline pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="block font-mono text-xs font-medium text-muted">
+                      MATERI SUSULAN &amp; CATATAN REVISI KLIEN
+                    </span>
+                    {Array.isArray(selectedOrder.clientUpdates) &&
+                      selectedOrder.clientUpdates.length > 0 && (
+                        <span className="font-mono text-xs font-semibold text-pine">
+                          {selectedOrder.clientUpdates.length} KIRIMAN
+                        </span>
+                      )}
+                  </div>
+
+                  {Array.isArray(selectedOrder.clientUpdates) &&
+                  selectedOrder.clientUpdates.length > 0 ? (
+                    <ul className="mt-2.5 divide-y divide-hairline">
+                      {selectedOrder.clientUpdates.map((entry, idx) => {
+                        const normalizedLink = normalizeExternalHref(
+                          entry.linkUrl,
+                        );
+                        const isImageFile =
+                          String(entry.fileMime || '').startsWith('image/') ||
+                          String(entry.fileDataUrl || '').startsWith(
+                            'data:image/',
+                          );
+
+                        return (
+                          <li
+                            key={entry.id || `${selectedOrder.orderCode}-upd-${idx}`}
+                            className="space-y-2 py-3 first:pt-1 last:pb-0"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-mono text-xs text-muted">
+                                {formatWibDateTime(entry.createdAt)}
+                              </span>
+                            </div>
+
+                            {entry.note && (
+                              <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-ink">
+                                {entry.note}
+                              </p>
+                            )}
+
+                            {normalizedLink && (
+                              <div className="flex items-start gap-1.5 text-xs">
+                                <ExternalLink
+                                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pine"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
+                                <a
+                                  href={normalizedLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="break-all font-mono text-pine underline"
+                                >
+                                  {normalizedLink}
+                                </a>
+                              </div>
+                            )}
+
+                            {entry.fileDataUrl && (
+                              <div className="space-y-2 pt-1">
+                                {isImageFile && (
+                                  <img
+                                    src={entry.fileDataUrl}
+                                    alt={entry.fileName || 'Lampiran klien'}
+                                    className="max-h-56 w-auto rounded-lg border border-hairline bg-paper object-contain"
+                                  />
+                                )}
+                                <div>
+                                  <a
+                                    href={entry.fileDataUrl}
+                                    download={
+                                      entry.fileName || 'lampiran-klien'
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-paper px-3 py-1.5 font-mono text-xs font-semibold text-ink no-underline transition-colors duration-150 hover:border-ink"
+                                  >
+                                    <Download
+                                      className="h-3.5 w-3.5 shrink-0 text-pine"
+                                      strokeWidth={1.5}
+                                      aria-hidden="true"
+                                    />
+                                    <span>
+                                      Unduh Lampiran
+                                      {entry.fileName
+                                        ? ` (${entry.fileName})`
+                                        : ''}
+                                    </span>
+                                  </a>
+                                </div>
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 text-xs text-muted">
+                      Belum ada materi susulan atau catatan revisi dari klien.
                     </p>
                   )}
                 </div>
