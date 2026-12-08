@@ -100,6 +100,13 @@ function projectToFormState(project) {
   };
 }
 
+function normalizeExternalUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 function parseLinesToLinks(text) {
   return String(text || '')
     .split(/\r?\n/)
@@ -109,7 +116,7 @@ function parseLinesToLinks(text) {
       const [labelPart, urlPart] = line.split('|').map((s) => s.trim());
       return {
         label: labelPart || urlPart || 'Tautan',
-        url: urlPart || '',
+        url: normalizeExternalUrl(urlPart),
       };
     });
 }
@@ -156,9 +163,16 @@ export default function AdminWebPublisherTab({
   );
 
   async function refreshProjects() {
-    const list = await listWebProjects();
-    setProjects(list);
-    return list;
+    try {
+      const list = await listWebProjects();
+      setProjects(list);
+      return list;
+    } catch (err) {
+      setSaveError(
+        err?.message || 'Gagal memuat daftar proyek web terbit. Periksa koneksi Anda.',
+      );
+      return [];
+    }
   }
 
   useEffect(() => {
@@ -179,10 +193,15 @@ export default function AdminWebPublisherTab({
       return undefined;
     }
 
-    listRsvpBySlug(cleanSlug).then((entries) => {
-      if (!active) return;
-      setRsvpEntries(entries);
-    });
+    listRsvpBySlug(cleanSlug)
+      .then((entries) => {
+        if (!active) return;
+        setRsvpEntries(entries);
+      })
+      .catch(() => {
+        if (!active) return;
+        setRsvpEntries([]);
+      });
 
     return () => {
       active = false;
@@ -260,7 +279,7 @@ export default function AdminWebPublisherTab({
         messageBody: form.messageBody.trim(),
         eventDateIso,
         eventLocation: form.eventLocation.trim(),
-        mapsUrl: form.mapsUrl.trim(),
+        mapsUrl: normalizeExternalUrl(form.mapsUrl),
         photoUrls,
         timelineItems:
           form.templateType === 'WEB-RCP-01'
@@ -585,12 +604,12 @@ export default function AdminWebPublisherTab({
                 </label>
                 <input
                   id="pub-maps-url"
-                  type="url"
+                  type="text"
                   value={form.mapsUrl}
                   onChange={(event) =>
                     handleFieldChange('mapsUrl', event.target.value)
                   }
-                  placeholder="https://maps.google.com/..."
+                  placeholder="maps.google.com/..."
                   className="mt-1.5 w-full rounded-lg border border-hairline bg-paper px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-pine focus:outline-none"
                 />
               </div>

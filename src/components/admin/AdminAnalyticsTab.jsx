@@ -297,13 +297,31 @@ export default function AdminAnalyticsTab({ orders }) {
             aria-label="Grafik tren pesanan dan omzet harian"
             className="print-section rounded-xl border border-hairline bg-card p-5 sm:p-6 lg:col-span-7"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
-              <h3 className="font-display text-lg font-bold text-ink">
-                Tren Pesanan &amp; Omzet Harian (WIB)
-              </h3>
-              <span className="font-mono text-xs text-muted">
-                {metrics.dailyTrend.length} HARI AKTIF
-              </span>
+            <div className="border-b border-hairline pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-lg font-bold text-ink">
+                  Tren Pesanan &amp; Omzet Harian (WIB)
+                </h3>
+                <span className="font-mono text-xs text-muted">
+                  {metrics.dailyTrend.length} HARI AKTIF
+                </span>
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-xs text-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-2.5 w-2.5 rounded-sm bg-pine print-color-exact"
+                  />
+                  <span>Omzet Terverifikasi</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-2.5 w-2.5 rounded-sm bg-terracotta print-color-exact"
+                  />
+                  <span>Order Belum Verifikasi</span>
+                </span>
+              </div>
             </div>
 
             {metrics.dailyTrend.length === 0 ? (
@@ -536,6 +554,10 @@ export default function AdminAnalyticsTab({ orders }) {
                 </span>
               </div>
             </div>
+
+            <p className="mt-4 mb-0 border-t border-hairline pt-3 text-xs leading-relaxed text-muted">
+              Catatan: Margin di atas khusus menghitung biaya infrastruktur cloud (Free Tier Vercel + Supabase) dan belum mencakup biaya operasional non-cloud seperti kuota internet, listrik, maupun alokasi tenaga tim.
+            </p>
           </div>
         </section>
 

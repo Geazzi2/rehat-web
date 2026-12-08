@@ -1,3 +1,10 @@
+function normalizeExternalUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 function buildDirectWhatsAppUrl(number, name) {
   const digits = String(number || '').replace(/[^0-9]/g, '');
   if (!digits) return '';
@@ -70,26 +77,43 @@ export default function MicroPortfolioTemplate({ project, recipientName }) {
           </div>
 
           <ul className="divide-y divide-hairline border-t border-hairline">
-            {project.links.map((item, index) => (
-              <li key={`${item.label}-${index}`}>
-                <a
-                  href={item.url || '#'}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-3 py-3.5 text-sm font-medium text-ink no-underline transition-colors duration-150 hover:text-pine"
-                >
-                  <span className="min-w-0">
-                    <span className="mr-2 font-mono text-xs text-muted">
-                      0{index + 1}
-                    </span>
-                    {item.label}
-                  </span>
-                  <span className="shrink-0 font-mono text-xs font-semibold text-pine">
-                    BUKA →
-                  </span>
-                </a>
-              </li>
-            ))}
+            {project.links.map((item, index) => {
+              const safeHref = normalizeExternalUrl(item.url);
+              return (
+                <li key={`${item.label}-${index}`}>
+                  {safeHref ? (
+                    <a
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-3 py-3.5 text-sm font-medium text-ink no-underline transition-colors duration-150 hover:text-pine"
+                    >
+                      <span className="min-w-0">
+                        <span className="mr-2 font-mono text-xs text-muted">
+                          0{index + 1}
+                        </span>
+                        {item.label}
+                      </span>
+                      <span className="shrink-0 font-mono text-xs font-semibold text-pine">
+                        BUKA →
+                      </span>
+                    </a>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 py-3.5 text-sm font-medium text-muted">
+                      <span className="min-w-0">
+                        <span className="mr-2 font-mono text-xs text-muted">
+                          0{index + 1}
+                        </span>
+                        {item.label}
+                      </span>
+                      <span className="shrink-0 font-mono text-xs text-muted">
+                        TIDAK AKTIF
+                      </span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

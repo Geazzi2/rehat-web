@@ -22,6 +22,7 @@ function formatShortDate(iso) {
   if (!iso) return '-';
   try {
     return new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
       day: '2-digit',
       month: 'short',
       hour: '2-digit',

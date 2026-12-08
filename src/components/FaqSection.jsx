@@ -14,7 +14,7 @@ const FAQ_ITEMS = [
     id: 'drive',
     question: 'Bagaimana jika file materi saya belum ada di Google Drive?',
     answer:
-      'Kolom Tautan Materi saat checkout bersifat opsional dan boleh dikosongkan. Setelah menekan tombol Buat Pesanan dan mendapatkan Kode Order (RHT-), Anda bisa langsung mengirim dokumen DOCX/PPTX, CV lama, atau foto mentah lewat WhatsApp Admin.',
+      'Kolom Tautan Materi saat checkout bersifat opsional dan boleh dikosongkan. Setelah menekan tombol Buat Pesanan dan mendapatkan Kode Order (RHT-), Anda bisa langsung mengunggah berkas PDF/DOCX/PPTX, CV lama, atau foto mentah (maks 3 MB) di halaman konfirmasi checkout maupun halaman Tracker, atau mengirimkannya lewat WhatsApp Admin.',
   },
   {
     id: 'express',

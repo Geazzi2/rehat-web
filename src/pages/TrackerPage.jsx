@@ -101,7 +101,7 @@ export default function TrackerPage() {
             type="text"
             value={inputCode}
             onChange={(event) => setInputCode(event.target.value)}
-            placeholder="Masukkan Kode Order (mis. RHT-261206-001)"
+            placeholder="Masukkan Kode Order (mis. RHT-261208-7K4P)"
             autoComplete="off"
             className="min-w-0 flex-1 rounded-lg border border-hairline bg-paper px-3.5 py-2.5 font-mono text-sm text-ink placeholder:text-muted focus:border-pine focus:outline-none"
           />
@@ -258,7 +258,7 @@ export default function TrackerPage() {
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               Periksa kembali penulisan Kode Order Anda (contoh format:{' '}
-              <span className="font-mono text-ink">RHT-261206-001</span>). Jika Anda memesan dari perangkat berbeda atau membutuhkan pengecekan manual, silakan hubungi admin studio kami.
+              <span className="font-mono text-ink">RHT-261208-7K4P</span>). Jika Anda memesan dari perangkat berbeda atau membutuhkan pengecekan manual, silakan hubungi admin studio kami.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-hairline pt-4">
               <Link

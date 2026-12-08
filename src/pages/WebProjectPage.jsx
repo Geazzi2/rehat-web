@@ -67,21 +67,33 @@ export default function WebProjectPage() {
 
   const [project, setProject] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let active = true;
     setIsLoading(true);
+    setLoadError('');
 
-    getWebProjectBySlug(slug).then((found) => {
-      if (!active) return;
-      setProject(found);
-      setIsLoading(false);
-    });
+    getWebProjectBySlug(slug)
+      .then((found) => {
+        if (!active) return;
+        setProject(found);
+        setIsLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(
+          err?.message ||
+            'Gagal memuat halaman. Periksa koneksi internet Anda lalu coba muat ulang.',
+        );
+        setIsLoading(false);
+      });
 
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, reloadTick]);
 
   useEffect(() => {
     if (!project) return;
@@ -95,6 +107,42 @@ export default function WebProjectPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper px-4 text-sm text-muted">
         Memuat halaman...
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-paper px-4 py-12 text-ink">
+        <main
+          role="alert"
+          className="w-full max-w-lg rounded-xl border border-hairline bg-card p-6 sm:p-8"
+        >
+          <span className="inline-block rounded bg-terracotta-soft px-2.5 py-0.5 font-mono text-xs font-semibold text-terracotta">
+            KONEKSI TERGANGGU
+          </span>
+          <h1 className="mt-4 font-display text-2xl font-bold text-ink sm:text-3xl">
+            Halaman belum dapat dimuat
+          </h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-muted">
+            {loadError}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-hairline pt-5">
+            <button
+              type="button"
+              onClick={() => setReloadTick((prev) => prev + 1)}
+              className="inline-flex items-center justify-center rounded-lg bg-pine px-5 py-2.5 text-sm font-semibold text-card transition-colors duration-150 hover:bg-pine-hover"
+            >
+              Muat Ulang
+            </button>
+            <Link
+              to="/"
+              className="inline-flex items-center justify-center rounded-lg border border-hairline bg-card px-4 py-2.5 text-sm font-semibold text-ink no-underline transition-colors duration-150 hover:border-ink"
+            >
+              Kembali ke Katalog REHAT
+            </Link>
+          </div>
+        </main>
       </div>
     );
   }

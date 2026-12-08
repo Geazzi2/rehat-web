@@ -221,7 +221,7 @@ export default function HeroSection({ onJumpToCategory }) {
     event.preventDefault();
     const cleaned = orderCode.trim().toUpperCase();
     if (!cleaned) {
-      setErrorMsg('Masukkan Kode Order terlebih dahulu (mis. RHT-261206-001).');
+      setErrorMsg('Masukkan Kode Order terlebih dahulu (mis. RHT-261208-7K4P).');
       return;
     }
     setErrorMsg('');
@@ -394,7 +394,7 @@ export default function HeroSection({ onJumpToCategory }) {
                   setOrderCode(event.target.value);
                   if (errorMsg) setErrorMsg('');
                 }}
-                placeholder="Masukkan Kode Order (RHT-...)"
+                placeholder="Masukkan Kode Order (mis. RHT-261208-7K4P)"
                 autoComplete="off"
                 className={`min-w-0 flex-1 rounded-lg border bg-card px-3.5 py-2 font-mono text-xs text-ink placeholder:text-muted focus:border-pine focus:outline-none sm:text-sm ${
                   errorMsg ? 'border-terracotta' : 'border-hairline'

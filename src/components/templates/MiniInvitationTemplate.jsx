@@ -24,10 +24,18 @@ function computeRemaining(targetIso) {
   return { isPast: false, days, hours, minutes, seconds };
 }
 
+function normalizeExternalUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 function formatEventDateId(iso) {
   if (!iso) return '-';
   try {
     return new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
       weekday: 'long',
       day: '2-digit',
       month: 'long',
@@ -45,6 +53,7 @@ function formatEntryDateId(iso) {
   if (!iso) return '';
   try {
     return new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
       day: '2-digit',
       month: 'short',
       hour: '2-digit',
@@ -92,10 +101,15 @@ export default function MiniInvitationTemplate({ project, recipientName }) {
     let active = true;
     if (!project.enableRsvp) return undefined;
 
-    listRsvpBySlug(project.slug).then((entries) => {
-      if (!active) return;
-      setRsvpList(entries);
-    });
+    listRsvpBySlug(project.slug)
+      .then((entries) => {
+        if (!active) return;
+        setRsvpList(entries);
+      })
+      .catch(() => {
+        if (!active) return;
+        setRsvpList([]);
+      });
 
     return () => {
       active = false;
@@ -219,10 +233,10 @@ export default function MiniInvitationTemplate({ project, recipientName }) {
           )}
         </dl>
 
-        {project.mapsUrl && (
+        {normalizeExternalUrl(project.mapsUrl) && (
           <div className="mt-5">
             <a
-              href={project.mapsUrl}
+              href={normalizeExternalUrl(project.mapsUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-card no-underline transition-colors duration-150 hover:bg-pine-hover"

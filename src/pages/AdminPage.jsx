@@ -10,13 +10,24 @@ function AdminDashboardContent({ onLogout }) {
   const [activeTab, setActiveTab] = useState('orders');
   const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [publisherPrefillOrder, setPublisherPrefillOrder] = useState(null);
 
   const loadOrders = useCallback(async () => {
-    const data = await listOrders();
-    setOrders(data);
-    setIsLoading(false);
-    return data;
+    setLoadError('');
+    try {
+      const data = await listOrders();
+      setOrders(data);
+      return data;
+    } catch (err) {
+      setLoadError(
+        err?.message ||
+          'Gagal memuat data studio. Periksa koneksi internet Anda lalu coba muat ulang.',
+      );
+      return [];
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -136,6 +147,33 @@ function AdminDashboardContent({ onLogout }) {
           <div className="rounded-xl border border-hairline bg-card p-6 text-sm text-muted">
             Memuat data studio...
           </div>
+        ) : loadError ? (
+          <section
+            role="alert"
+            className="max-w-2xl rounded-xl border border-hairline bg-card p-6"
+          >
+            <span className="rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
+              KONEKSI TERGANGGU
+            </span>
+            <h2 className="mt-3 font-display text-xl font-bold text-ink">
+              Data studio belum dapat dimuat
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {loadError}
+            </p>
+            <div className="mt-5 border-t border-hairline pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLoading(true);
+                  loadOrders();
+                }}
+                className="inline-flex items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-card transition-colors duration-150 hover:bg-pine-hover"
+              >
+                Muat Ulang
+              </button>
+            </div>
+          </section>
         ) : activeTab === 'orders' ? (
           <AdminOrdersTab
             orders={orders}

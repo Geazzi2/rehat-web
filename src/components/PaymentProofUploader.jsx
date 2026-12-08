@@ -4,7 +4,32 @@ import { PAYMENT_CONFIG } from '../data/paymentConfig.js';
 import { attachPaymentProof } from '../services/orderStore.js';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const ALLOWED_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+]);
+const EXTENSION_MIME_MAP = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+};
+
+function getFileExtension(fileName) {
+  const parts = String(fileName || '').toLowerCase().split('.');
+  return parts.length > 1 ? parts.pop() : '';
+}
+
+function resolveValidatedImageMime(file) {
+  const rawMime = String(file?.type || '').toLowerCase().trim();
+  if (rawMime && ALLOWED_MIMES.has(rawMime)) {
+    return rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+  }
+  const ext = getFileExtension(file?.name);
+  return EXTENSION_MIME_MAP[ext] || '';
+}
 
 async function copyText(value) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -82,6 +107,7 @@ export default function PaymentProofUploader({
   const [uploadSuccess, setUploadSuccess] = useState(
     order.status === 'menunggu_verifikasi',
   );
+  const [hasNewFileSelected, setHasNewFileSelected] = useState(false);
 
   const activeMethod =
     methods.find((method) => method.id === activeMethodId) ?? methods[0];
@@ -90,6 +116,7 @@ export default function PaymentProofUploader({
     setSelectedFileName(order.attachmentName || '');
     setPreviewDataUrl(order.paymentProofDataUrl || '');
     setUploadSuccess(order.status === 'menunggu_verifikasi');
+    setHasNewFileSelected(false);
     setUploadError('');
   }, [
     order.orderCode,
@@ -110,6 +137,11 @@ export default function PaymentProofUploader({
     }
   }
 
+  const needsFreshProof =
+    order.status === 'menunggu_pembayaran' &&
+    Boolean(order.paymentProofDataUrl) &&
+    !hasNewFileSelected;
+
   async function handleFileChange(event) {
     const file = event.target.files?.[0];
     setUploadError('');
@@ -117,7 +149,8 @@ export default function PaymentProofUploader({
 
     if (!file) return;
 
-    if (!ALLOWED_TYPES.includes(file.type)) {
+    const resolvedMime = resolveValidatedImageMime(file);
+    if (!resolvedMime) {
       setUploadError('Format file harus berupa gambar PNG, JPG, atau WEBP.');
       return;
     }
@@ -130,9 +163,10 @@ export default function PaymentProofUploader({
 
     try {
       const rawDataUrl = await readFileAsDataUrl(file);
-      const compactDataUrl = await compressImageDataUrl(rawDataUrl, file.type);
+      const compactDataUrl = await compressImageDataUrl(rawDataUrl, resolvedMime);
       setSelectedFileName(file.name);
       setPreviewDataUrl(compactDataUrl);
+      setHasNewFileSelected(true);
     } catch (err) {
       setUploadError(err.message || 'Gagal memuat pratinjau gambar.');
     }
@@ -140,6 +174,12 @@ export default function PaymentProofUploader({
 
   async function handleSubmitProof(event) {
     event.preventDefault();
+    if (needsFreshProof) {
+      setUploadError(
+        'Bukti sebelumnya perlu diperbarui. Pilih tangkapan layar bukti transfer terbaru terlebih dahulu.',
+      );
+      return;
+    }
     if (!previewDataUrl) {
       setUploadError('Pilih file gambar bukti transfer terlebih dahulu.');
       return;
@@ -153,6 +193,7 @@ export default function PaymentProofUploader({
         attachmentName: selectedFileName || 'bukti-pembayaran.png',
         paymentProofDataUrl: previewDataUrl,
       });
+      setHasNewFileSelected(false);
       setUploadSuccess(true);
       onOrderUpdated(updated);
     } catch (err) {
@@ -342,11 +383,17 @@ export default function PaymentProofUploader({
           <input
             id={inputId}
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
             onChange={handleFileChange}
             className="mt-2 block w-full cursor-pointer rounded-lg border border-hairline bg-paper px-3 py-2 text-sm text-ink file:mr-3 file:rounded file:border-0 file:bg-pine file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-card"
           />
         </div>
+
+        {needsFreshProof && (
+          <p className="mt-3 text-xs font-medium text-terracotta">
+            Bukti sebelumnya perlu diperbarui. Pilih tangkapan layar bukti transfer terbaru sebelum mengirim ulang.
+          </p>
+        )}
 
         {previewDataUrl && (
           <div className="mt-4 border-t border-hairline pt-4">
@@ -383,7 +430,7 @@ export default function PaymentProofUploader({
         <div className="mt-4">
           <button
             type="submit"
-            disabled={isUploading || !previewDataUrl}
+            disabled={isUploading || !previewDataUrl || needsFreshProof}
             className="inline-flex items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-card transition-colors duration-150 hover:bg-pine-hover disabled:opacity-50"
           >
             {isUploading
