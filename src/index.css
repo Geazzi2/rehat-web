@@ -156,4 +156,10 @@ pre {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
+  .print-dossier-proof {
+    max-height: 170px !important;
+    width: auto !important;
+    object-fit: contain !important;
+  }
 }

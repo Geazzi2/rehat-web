@@ -12,6 +12,22 @@ export const VERIFIED_STATUS_KEYS = new Set([
   'selesai',
 ]);
 
+export const UNPAID_STATUS_KEYS = new Set([
+  'menunggu_pembayaran',
+  'menunggu_verifikasi',
+]);
+
+export function filterOrdersByPaymentScope(orders = [], scope = 'all') {
+  const safeOrders = Array.isArray(orders) ? orders : [];
+  if (scope === 'paid') {
+    return safeOrders.filter((order) => VERIFIED_STATUS_KEYS.has(order?.status));
+  }
+  if (scope === 'unpaid') {
+    return safeOrders.filter((order) => UNPAID_STATUS_KEYS.has(order?.status));
+  }
+  return [...safeOrders];
+}
+
 const CATEGORY_LABELS = {
   akademik: 'Akademik & Karier',
   'web-interaktif': 'Web Interaktif',
@@ -200,9 +216,13 @@ export function computeBusinessAnalytics(orders = []) {
   const verifiedOrders = safeOrders.filter((order) =>
     VERIFIED_STATUS_KEYS.has(order.status),
   );
+  const unpaidOrders = safeOrders.filter((order) =>
+    UNPAID_STATUS_KEYS.has(order.status),
+  );
 
   const totalIncomingOrders = safeOrders.length;
   const verifiedOrderCount = verifiedOrders.length;
+  const unpaidOrderCount = unpaidOrders.length;
   const pendingVerificationCount = safeOrders.filter(
     (order) => order.status === 'menunggu_verifikasi',
   ).length;
@@ -211,6 +231,10 @@ export function computeBusinessAnalytics(orders = []) {
   ).length;
 
   const verifiedRevenue = verifiedOrders.reduce(
+    (sum, order) => sum + (Number(order.totalPrice) || 0),
+    0,
+  );
+  const unpaidPotentialRevenue = unpaidOrders.reduce(
     (sum, order) => sum + (Number(order.totalPrice) || 0),
     0,
   );
@@ -372,6 +396,7 @@ export function computeBusinessAnalytics(orders = []) {
   return {
     totalIncomingOrders,
     verifiedOrderCount,
+    unpaidOrderCount,
     conversionRatePercent,
     pendingVerificationCount,
     waitingPaymentCount,
@@ -379,6 +404,7 @@ export function computeBusinessAnalytics(orders = []) {
     averageCompletionHours,
     slaOnTimeRatePercent,
     verifiedRevenue,
+    unpaidPotentialRevenue,
     totalBaseRevenue,
     totalAddOnRevenue,
     averageOrderValue,
