@@ -257,6 +257,9 @@ export default function ClientUpdatePanel({ order, onOrderUpdated }) {
             <h2 className="font-display text-lg font-bold text-ink">
               {panelTitle}
             </h2>
+            <span className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium text-muted">
+              KUOTA REVISI PAKET: {Number(order.totalRevisions) || 1}X
+            </span>
             {isRevisionStage && (
               <span className="rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
                 TAHAP REVISI

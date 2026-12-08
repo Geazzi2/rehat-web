@@ -21,6 +21,8 @@ export default function TrackerPage() {
   const [order, setOrder] = useState(null);
   const [localOrders, setLocalOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     setInputCode(queryCode);
@@ -29,21 +31,31 @@ export default function TrackerPage() {
   useEffect(() => {
     let active = true;
     setIsLoading(true);
+    setLoadError('');
 
     Promise.all([
       listMyDeviceOrders(),
       queryCode ? getOrderByCode(queryCode) : Promise.resolve(null),
-    ]).then(([deviceOrders, matchedOrder]) => {
-      if (!active) return;
-      setLocalOrders(deviceOrders);
-      setOrder(matchedOrder);
-      setIsLoading(false);
-    });
+    ])
+      .then(([deviceOrders, matchedOrder]) => {
+        if (!active) return;
+        setLocalOrders(deviceOrders);
+        setOrder(matchedOrder);
+        setIsLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(
+          err?.message ||
+            'Gagal memuat data pesanan. Periksa koneksi internet Anda lalu coba muat ulang.',
+        );
+        setIsLoading(false);
+      });
 
     return () => {
       active = false;
     };
-  }, [queryCode]);
+  }, [queryCode, reloadTick]);
 
   function handleSearchSubmit(event) {
     event.preventDefault();
@@ -122,6 +134,38 @@ export default function TrackerPage() {
           <div className="no-print rounded-xl border border-hairline bg-card p-6 text-sm text-muted">
             Memuat data pesanan...
           </div>
+        ) : loadError ? (
+          <section
+            role="alert"
+            className="no-print max-w-2xl rounded-xl border border-hairline bg-card p-6"
+          >
+            <span className="rounded bg-terracotta-soft px-2 py-0.5 font-mono text-xs font-semibold text-terracotta">
+              KONEKSI TERGANGGU
+            </span>
+            <h2 className="mt-3 font-display text-xl font-bold text-ink">
+              Data pesanan belum dapat dimuat
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {loadError}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-hairline pt-4">
+              <button
+                type="button"
+                onClick={() => setReloadTick((prev) => prev + 1)}
+                className="inline-flex items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-card transition-colors duration-150 hover:bg-pine-hover"
+              >
+                Muat Ulang
+              </button>
+              <a
+                href={buildWhatsAppSupportUrl(queryCode)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center rounded-lg border border-hairline bg-card px-4 py-2.5 text-sm font-semibold text-ink no-underline transition-colors duration-150 hover:border-ink"
+              >
+                Hubungi WhatsApp Admin
+              </a>
+            </div>
+          </section>
         ) : !queryCode ? (
           /* State tanpa kode: tampilkan riwayat pesanan nyata di perangkat ini jika ada */
           <section className="no-print rounded-xl border border-hairline bg-card p-5 sm:p-6">
@@ -238,6 +282,27 @@ export default function TrackerPage() {
           <div className="space-y-6">
             <OrderProgressStepper order={order} />
 
+            {Boolean(order.adminNotes?.trim()) &&
+              order.status !== 'preview_revisi' &&
+              order.status !== 'selesai' && (
+                <section
+                  aria-label="Catatan dari Tim REHAT"
+                  className="no-print rounded-xl border border-pine bg-card p-5 sm:p-6"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-display text-lg font-bold text-ink">
+                      Catatan dari Tim REHAT
+                    </h2>
+                    <span className="rounded border border-pine bg-paper px-2.5 py-0.5 font-mono text-xs font-semibold text-pine">
+                      PESAN STUDIO
+                    </span>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink">
+                    {order.adminNotes}
+                  </p>
+                </section>
+              )}
+
             {order.status === 'menunggu_pembayaran' && (
               <section
                 aria-label="Selesaikan pembayaran pesanan"
@@ -255,6 +320,7 @@ export default function TrackerPage() {
             <HandoverHub order={order} />
 
             <ClientUpdatePanel
+              key={order.orderCode}
               order={order}
               onOrderUpdated={handleOrderUpdated}
             />

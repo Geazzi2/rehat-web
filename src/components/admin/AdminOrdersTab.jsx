@@ -121,6 +121,17 @@ export default function AdminOrdersTab({
     selectedOrder?.adminNotes,
   ]);
 
+  function handleRequestPaymentReupload() {
+    setFormStatus('menunggu_pembayaran');
+    setFormAdminNotes(
+      'Bukti transfer belum terbaca jelas atau nominal belum sesuai. Mohon unggah ulang tangkapan layar bukti pembayaran melalui halaman lacak ini.',
+    );
+    setSaveError('');
+    setSaveFeedback(
+      'Template minta ulang bukti bayar terisi. Klik "Simpan Status & Serah Terima" untuk meneruskannya ke halaman lacak klien.',
+    );
+  }
+
   async function handleSaveOrderUpdate(event) {
     event.preventDefault();
     if (!selectedOrder) return;
@@ -130,13 +141,15 @@ export default function AdminOrdersTab({
     setSaveError('');
 
     try {
+      const normalizedDeliverable = normalizeExternalHref(formDeliverableUrl);
       const updated = await updateOrderHandover(selectedOrder.orderCode, {
         status: formStatus,
-        deliverableUrl: formDeliverableUrl,
+        deliverableUrl: normalizedDeliverable,
         webSlug: formWebSlug,
         adminNotes: formAdminNotes,
       });
       await onOrdersRefresh();
+      setFormDeliverableUrl(updated.deliverableUrl || '');
       setFormWebSlug(updated.webSlug || '');
       setSaveFeedback(
         `Perubahan untuk ${updated.orderCode} tersimpan (Status: ${ORDER_STATUSES[updated.status]?.label}).`,
@@ -634,12 +647,12 @@ export default function AdminOrdersTab({
                     </label>
                     <input
                       id="admin-deliverable-url"
-                      type="url"
+                      type="text"
                       value={formDeliverableUrl}
                       onChange={(event) =>
                         setFormDeliverableUrl(event.target.value)
                       }
-                      placeholder="https://drive.google.com/..."
+                      placeholder="drive.google.com/..."
                       className="mt-1.5 w-full rounded-lg border border-hairline bg-paper px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-pine focus:outline-none"
                     />
                   </div>
@@ -667,7 +680,7 @@ export default function AdminOrdersTab({
                     htmlFor="admin-notes-input"
                     className="block font-mono text-xs font-medium text-muted"
                   >
-                    CATATAN TIM REHAT (TAMPIL DI HANDOVER HUB)
+                    CATATAN TIM REHAT (TAMPIL DI HALAMAN LACAK KLIEN)
                   </label>
                   <textarea
                     id="admin-notes-input"
@@ -691,13 +704,25 @@ export default function AdminOrdersTab({
                   </p>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="inline-flex items-center justify-center rounded-lg bg-pine px-5 py-2.5 text-sm font-semibold text-card transition-colors duration-150 hover:bg-pine-hover disabled:opacity-60"
-                >
-                  {isSaving ? 'Menyimpan...' : 'Simpan Status & Serah Terima'}
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={isSaving}
+                    className="inline-flex items-center justify-center rounded-lg bg-pine px-5 py-2.5 text-sm font-semibold text-card transition-colors duration-150 hover:bg-pine-hover disabled:opacity-60"
+                  >
+                    {isSaving ? 'Menyimpan...' : 'Simpan Status & Serah Terima'}
+                  </button>
+
+                  {selectedOrder.status === 'menunggu_verifikasi' && (
+                    <button
+                      type="button"
+                      onClick={handleRequestPaymentReupload}
+                      className="inline-flex items-center justify-center rounded-lg border border-terracotta bg-terracotta-soft px-4 py-2.5 text-sm font-semibold text-terracotta transition-colors duration-150 hover:bg-terracotta hover:text-card"
+                    >
+                      Minta Ulang Bukti Bayar
+                    </button>
+                  )}
+                </div>
               </form>
             </section>
           )}

@@ -236,28 +236,43 @@ function formatDateSegment(date = new Date()) {
   return `${yy}${mm}${dd}`;
 }
 
+const ORDER_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function createRandomOrderSuffix(length = 4) {
+  const bytes = new Uint8Array(length);
+  if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let suffix = '';
+  for (let i = 0; i < length; i += 1) {
+    suffix += ORDER_CODE_ALPHABET[bytes[i] % ORDER_CODE_ALPHABET.length];
+  }
+  return suffix;
+}
+
 export function generateOrderCode(existingOrders = [], now = new Date()) {
   const datePart = formatDateSegment(now);
   const prefix = `RHT-${datePart}-`;
   const usedCodes = new Set(
     existingOrders.map((order) =>
-      typeof order === 'string' ? order : order?.orderCode,
+      String(typeof order === 'string' ? order : order?.orderCode || '')
+        .trim()
+        .toUpperCase(),
     ),
   );
 
-  const todayCount = [...usedCodes].filter((code) =>
-    String(code || '').startsWith(prefix),
-  ).length;
-
-  for (let seq = todayCount + 1; seq <= 999; seq += 1) {
-    const candidate = `${prefix}${String(seq).padStart(3, '0')}`;
+  for (let attempt = 0; attempt < 64; attempt += 1) {
+    const candidate = `${prefix}${createRandomOrderSuffix(4)}`;
     if (!usedCodes.has(candidate)) {
       return candidate;
     }
   }
 
-  const fallback = Math.floor(100 + Math.random() * 900);
-  return `${prefix}${fallback}`;
+  return `${prefix}${createRandomOrderSuffix(4)}`;
 }
 
 export async function listOrders() {
@@ -400,11 +415,8 @@ export async function createOrder({
 
     const existingCodes = (todayRows || []).map((row) => row.order_code);
 
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const candidateCode =
-        attempt === 0
-          ? generateOrderCode(existingCodes)
-          : `${todayPrefix}${String(Math.floor(100 + Math.random() * 900))}`;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const candidateCode = generateOrderCode(existingCodes);
 
       const row = orderToDbRow({
         ...basePayload,

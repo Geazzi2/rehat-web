@@ -1,6 +1,13 @@
 import { Link } from 'react-router-dom';
 import GuestQrGenerator from './GuestQrGenerator.jsx';
 
+function normalizeExternalUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export default function HandoverHub({ order }) {
   const isHandoverReady =
     order.status === 'preview_revisi' || order.status === 'selesai';
@@ -10,7 +17,8 @@ export default function HandoverHub({ order }) {
   const hasQrAddOn = order.selectedAddOns.some(
     (addon) => addon.sku === 'ADD-QRG',
   );
-  const hasDeliverable = Boolean(order.deliverableUrl);
+  const deliverableHref = normalizeExternalUrl(order.deliverableUrl);
+  const hasDeliverable = Boolean(deliverableHref);
   const hasWebSlug = Boolean(order.webSlug);
 
   return (
@@ -49,7 +57,7 @@ export default function HandoverHub({ order }) {
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-hairline pt-4">
           {hasDeliverable && (
             <a
-              href={order.deliverableUrl}
+              href={deliverableHref}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-card no-underline transition-colors duration-150 hover:bg-pine-hover"

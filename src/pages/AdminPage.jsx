@@ -41,8 +41,8 @@ function AdminDashboardContent({ onLogout }) {
   }
 
   return (
-    <main className="mx-auto max-w-[1200px] px-4 py-8 sm:px-8 sm:py-12">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <main className="mx-auto max-w-[1200px] px-4 py-8 sm:px-8 sm:py-12 print:max-w-none print:p-0">
+      <header className="no-print flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] text-ink sm:text-4xl">
             Admin Studio REHAT
@@ -89,7 +89,7 @@ function AdminDashboardContent({ onLogout }) {
       <div
         role="tablist"
         aria-label="Menu Admin Studio REHAT"
-        className="mt-7 flex flex-wrap gap-2 border-b border-hairline"
+        className="no-print mt-7 flex flex-wrap gap-2 border-b border-hairline"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -130,7 +130,7 @@ function AdminDashboardContent({ onLogout }) {
         role="tabpanel"
         id={`admin-panel-${activeTab}`}
         aria-labelledby={`admin-tab-${activeTab}`}
-        className="mt-6"
+        className="mt-6 print:mt-0"
       >
         {isLoading ? (
           <div className="rounded-xl border border-hairline bg-card p-6 text-sm text-muted">

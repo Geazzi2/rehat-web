@@ -18,6 +18,86 @@ const CATEGORY_LABELS = {
   bundling: 'Bundling',
 };
 
+function getWibDateKey(isoString) {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const year = parts.find((p) => p.type === 'year')?.value;
+    const month = parts.find((p) => p.type === 'month')?.value;
+    const day = parts.find((p) => p.type === 'day')?.value;
+    return year && month && day ? `${year}-${month}-${day}` : '';
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+function formatWibShortDay(dateKey) {
+  if (!dateKey) return '-';
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: 'short',
+    }).format(new Date(`${dateKey}T12:00:00+07:00`));
+  } catch {
+    return dateKey;
+  }
+}
+
+function formatWibFullDate(dateKey) {
+  if (!dateKey) return '-';
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date(`${dateKey}T12:00:00+07:00`));
+  } catch {
+    return dateKey;
+  }
+}
+
+/**
+ * Menyamarkan nama pelanggan untuk keperluan laporan publik/PDF
+ * (mis. "Diah Octaviani" -> "D*** O********").
+ */
+export function maskCustomerName(name) {
+  const cleaned = String(name || '').trim();
+  if (!cleaned) return '-';
+  return cleaned
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      if (word.length <= 1) return '*';
+      return `${word[0]}${'*'.repeat(word.length - 1)}`;
+    })
+    .join(' ');
+}
+
+/**
+ * Menyamarkan nomor WhatsApp untuk laporan publik/PDF
+ * (mis. "089603263546" -> "0896-****-3546").
+ */
+export function maskWhatsApp(wa) {
+  const digits = String(wa || '').replace(/\D/g, '');
+  if (!digits) return '-';
+  if (digits.length >= 8) {
+    return `${digits.slice(0, 4)}-****-${digits.slice(-4)}`;
+  }
+  if (digits.length >= 4) {
+    return `${digits.slice(0, 2)}-****-${digits.slice(-2)}`;
+  }
+  return '****';
+}
+
 /**
  * Mengurutkan pesanan berdasarkan prioritas operasional SLA:
  * 1. Pesanan aktif (bukan 'selesai') dengan isExpress: true paling atas (3 JAM sebelum 6 JAM).
@@ -159,6 +239,77 @@ export function computeBusinessAnalytics(orders = []) {
       ? Number(((ordersWithAddOns / verifiedOrderCount) * 100).toFixed(1))
       : 0;
 
+  const conversionRatePercent =
+    totalIncomingOrders > 0
+      ? Number(((verifiedOrderCount / totalIncomingOrders) * 100).toFixed(1))
+      : 0;
+
+  // Performa SLA aktual untuk pesanan selesai
+  const completedOrders = safeOrders.filter((order) => order.status === 'selesai');
+  const completedOrderCount = completedOrders.length;
+  let measuredCompletedCount = 0;
+  let totalCompletionHours = 0;
+  let onTimeCompletedCount = 0;
+
+  for (const order of completedOrders) {
+    if (!order.createdAt || !order.completedAt) continue;
+    const startMs = new Date(order.createdAt).getTime();
+    const endMs = new Date(order.completedAt).getTime();
+    if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) {
+      continue;
+    }
+    const durationHours = (endMs - startMs) / (1000 * 60 * 60);
+    measuredCompletedCount += 1;
+    totalCompletionHours += durationHours;
+    if (durationHours <= (Number(order.finalSlaHours) || 24)) {
+      onTimeCompletedCount += 1;
+    }
+  }
+
+  const averageCompletionHours =
+    measuredCompletedCount > 0
+      ? Number((totalCompletionHours / measuredCompletedCount).toFixed(1))
+      : null;
+
+  const slaOnTimeRatePercent =
+    measuredCompletedCount > 0
+      ? Number(((onTimeCompletedCount / measuredCompletedCount) * 100).toFixed(1))
+      : null;
+
+  // Tren harian kronologis berdasarkan tanggal kalender WIB (Asia/Jakarta)
+  const dailyMap = new Map();
+  for (const order of safeOrders) {
+    const dateKey = getWibDateKey(order.createdAt);
+    if (!dateKey) continue;
+    const isVerified = VERIFIED_STATUS_KEYS.has(order.status);
+    const bucket = dailyMap.get(dateKey) || {
+      dateKey,
+      label: formatWibShortDay(dateKey),
+      totalOrders: 0,
+      verifiedOrders: 0,
+      revenue: 0,
+    };
+    bucket.totalOrders += 1;
+    if (isVerified) {
+      bucket.verifiedOrders += 1;
+      bucket.revenue += Number(order.totalPrice) || 0;
+    }
+    dailyMap.set(dateKey, bucket);
+  }
+
+  const dailyTrend = [...dailyMap.values()].sort((a, b) =>
+    a.dateKey.localeCompare(b.dateKey),
+  );
+
+  const dateRangeLabel =
+    dailyTrend.length === 0
+      ? 'Belum ada transaksi'
+      : dailyTrend.length === 1
+        ? formatWibFullDate(dailyTrend[0].dateKey)
+        : `${formatWibFullDate(dailyTrend[0].dateKey)} – ${formatWibFullDate(
+            dailyTrend[dailyTrend.length - 1].dateKey,
+          )}`;
+
   // Distribusi pendapatan per kategori
   const categoryTotals = {
     akademik: { key: 'akademik', label: CATEGORY_LABELS.akademik, revenue: 0, count: 0 },
@@ -221,8 +372,12 @@ export function computeBusinessAnalytics(orders = []) {
   return {
     totalIncomingOrders,
     verifiedOrderCount,
+    conversionRatePercent,
     pendingVerificationCount,
     waitingPaymentCount,
+    completedOrderCount,
+    averageCompletionHours,
+    slaOnTimeRatePercent,
     verifiedRevenue,
     totalBaseRevenue,
     totalAddOnRevenue,
@@ -230,6 +385,8 @@ export function computeBusinessAnalytics(orders = []) {
     averageBasePrice,
     addOnLiftPercent,
     addOnAttachRate,
+    dailyTrend,
+    dateRangeLabel,
     revenueByCategory,
     topSkus,
     topAddOns,

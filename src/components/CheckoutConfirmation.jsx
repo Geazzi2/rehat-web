@@ -4,6 +4,7 @@ import { BRAND_META, formatIDR } from '../data/catalog.js';
 import { buildWhatsAppConfirmUrl } from '../data/paymentConfig.js';
 import { ORDER_STATUSES } from '../services/orderStore.js';
 import PaymentProofUploader from './PaymentProofUploader.jsx';
+import ClientUpdatePanel from './ClientUpdatePanel.jsx';
 
 async function copyText(value) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -230,6 +231,15 @@ export default function CheckoutConfirmation({ order, onOrderUpdated }) {
             </div>
           </div>
         </aside>
+      </div>
+
+      {/* Panel Kirim Berkas / Materi Awal Langsung Setelah Checkout (Terpisah, Bukan Nested Card) */}
+      <div className="mt-6">
+        <ClientUpdatePanel
+          key={order.orderCode}
+          order={order}
+          onOrderUpdated={onOrderUpdated}
+        />
       </div>
     </section>
   );
